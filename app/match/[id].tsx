@@ -6,9 +6,9 @@ import { ActivityIndicator, Alert, FlatList, Image, StyleSheet, Text, TouchableO
 import AddEventModal, { TimelineEvent } from '../../src/components/AddEventModal';
 import TimelineItem from '../../src/components/TimelineItem';
 import { useTheme } from '../../src/context/ThemeContext'; // Importamos el contexto
+import db from '../../src/services/database';
 import initialEvents from '../consts/events';
 import mockMatches from '../consts/matches';
-import db from '../../src/services/database';
 
 export default function MatchDetailScreen() {
   const { theme } = useTheme(); // Extraemos el tema actual
@@ -31,7 +31,7 @@ export default function MatchDetailScreen() {
         if (stat.sanciones.amarillas && stat.sanciones.amarillas > 0) {
           generatedEvents.push({
             id: `${idx}-amarilla`,
-            minute: 0, // We don't have exact minute from stats
+            minute: 0, 
             type: 'amarilla',
             playerName: stat.nombreJugador,
             playerNumber: stat.dorsal,
