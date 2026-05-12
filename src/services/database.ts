@@ -281,7 +281,7 @@ export async function getPlayer(id: string): Promise<Player | null> {
 				sanciones: totalSanciones,
 				valoracion: isPortero
 					? eficaciaParadas
-					: Number(statsPayload?.valoracionTotal ?? statsPayload?.porcentajeGol ?? 0),
+					: Number(statsPayload?.valoracionGlobal ?? statsPayload?.porcentajeGol ?? 0),
 				paradas: totalParadas,
 				postes: totalPostes,
 				fuera: totalFuera,
