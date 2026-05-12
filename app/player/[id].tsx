@@ -126,6 +126,7 @@ export default function PlayerDetailScreen() {
         <View style={[styles.section, { backgroundColor: theme.card, borderTopColor: theme.border, borderBottomColor: theme.border }]}> 
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Desglose por zona</Text>
           
+        
           <View style={[styles.table, { borderColor: theme.border }]}> 
             <View style={[styles.tableHeader, { backgroundColor: theme.background, borderBottomColor: theme.border }]}> 
               <Text style={[styles.cell, styles.headerText, { color: theme.textSecondary }]}>Zona</Text>
@@ -133,7 +134,6 @@ export default function PlayerDetailScreen() {
               <Text style={[styles.cell, styles.headerText, { color: theme.textSecondary }]}>Gol</Text>
               <Text style={[styles.cell, styles.headerText, { color: theme.textSecondary }]}>Eficacia</Text>
             </View>
-            
             {(player?.zonas || []).map((z, index) => (
               <View key={index} style={[styles.tableRow, { borderBottomColor: theme.border }]}> 
                 <Text style={[styles.cell, { color: theme.text }]}>{z.zona}</Text>
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', 
     padding: 20, 
     borderBottomWidth: 1 
-  },
+  },  
   photo: { 
     width: 100, 
     height: 100, 

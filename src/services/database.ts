@@ -239,15 +239,25 @@ export async function getPlayer(id: string): Promise<Player | null> {
 		}
 
 		const statsPayload = statsRes.ok ? await statsRes.json() : null;
-		const totalLanzamientos = Number(statsPayload?.totalLanzamientos ?? 0);
-		const totalGoles = Number(statsPayload?.totalGoles ?? 0);
-		const totalParadas = Number(statsPayload?.totalParadas ?? 0);
-		const totalPostes = Number(statsPayload?.totalPostes ?? 0);
-		const totalFuera = Number(statsPayload?.totalFuera ?? 0);
+		const asNumber = (...values: any[]) => {
+			for (const value of values) {
+				if (value !== undefined && value !== null && value !== '') {
+					const n = Number(value);
+					if (!Number.isNaN(n)) return n;
+				}
+			}
+			return 0;
+		};
+
+		const totalLanzamientos = asNumber(statsPayload?.totalLanzamientos, statsPayload?.total_lanzamientos);
+		const totalGoles = asNumber(statsPayload?.totalGoles, statsPayload?.total_goles);
+		const totalParadas = asNumber(statsPayload?.totalParadas, statsPayload?.total_paradas);
+		const totalPostes = asNumber(statsPayload?.totalPostes, statsPayload?.total_postes);
+		const totalFuera = asNumber(statsPayload?.totalFuera, statsPayload?.total_fuera);
 		const totalSanciones =
-			Number(statsPayload?.sanciones2Mins ?? 0) +
-			Number(statsPayload?.sancionesRojas ?? 0) +
-			Number(statsPayload?.sancionesAmarillas ?? 0);
+			asNumber(statsPayload?.sanciones2Mins, statsPayload?.sanciones_2mins_1, statsPayload?.sancion_2mins_1) +
+			asNumber(statsPayload?.sancionesRojas, statsPayload?.sanciones_rojas, statsPayload?.sancion_roja) +
+			asNumber(statsPayload?.sancionesAmarillas, statsPayload?.sanciones_amarillas, statsPayload?.sancion_amarilla);
 		const rawPosicion = j.posicion ?? j.Posicion;
 		const rawRolEspecifico = j.rolEspecifico ?? j.RolEspecifico;
 		const isPortero = /portero/i.test(`${rawRolEspecifico ?? ''} ${rawPosicion ?? ''}`);
@@ -256,10 +266,26 @@ export async function getPlayer(id: string): Promise<Player | null> {
 			: 0;
 
 		const zoneRows = [
-			{ zona: '9m', lanz: Number(statsPayload?.m9Lanz ?? 0), gol: Number(statsPayload?.m9Goles ?? 0) },
-			{ zona: 'Extremo', lanz: Number(statsPayload?.extLanz ?? 0), gol: Number(statsPayload?.extGoles ?? 0) },
-			{ zona: '6m', lanz: Number(statsPayload?.m6Lanz ?? 0), gol: Number(statsPayload?.m6Goles ?? 0) },
-			{ zona: '7m', lanz: Number(statsPayload?.m7Lanz ?? 0), gol: Number(statsPayload?.m7Goles ?? 0) },
+			{
+				zona: '9m',
+				lanz: asNumber(statsPayload?.m9Lanz, statsPayload?.m9_lanz, statsPayload?.m9_lanzamientos, statsPayload?.m9Lanzamientos),
+				gol: asNumber(statsPayload?.m9Goles, statsPayload?.m9_goles, statsPayload?.m9Goles),
+			},
+			{
+				zona: 'Extremo',
+				lanz: asNumber(statsPayload?.extLanz, statsPayload?.ext_lanz, statsPayload?.extremo_lanzamientos, statsPayload?.extremeLanzamientos),
+				gol: asNumber(statsPayload?.extGoles, statsPayload?.ext_goles, statsPayload?.extremo_goles, statsPayload?.extremeGoles),
+			},
+			{
+				zona: '6m',
+				lanz: asNumber(statsPayload?.m6Lanz, statsPayload?.m6_lanz, statsPayload?.m6_lanzamientos, statsPayload?.m6Lanzamientos),
+				gol: asNumber(statsPayload?.m6Goles, statsPayload?.m6_goles, statsPayload?.m6Goles),
+			},
+			{
+				zona: '7m',
+				lanz: asNumber(statsPayload?.m7Lanz, statsPayload?.m7_lanz, statsPayload?.m7_lanzamientos, statsPayload?.m7Lanzamientos),
+				gol: asNumber(statsPayload?.m7Goles, statsPayload?.m7_goles, statsPayload?.m7Goles),
+			},
 		].map((row) => ({
 			...row,
 			ef: row.lanz > 0 ? `${Math.round((row.gol / row.lanz) * 100)}%` : '0%',

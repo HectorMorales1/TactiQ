@@ -1,8 +1,8 @@
 import { FontAwesome } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../src/context/ThemeContext'; // IMPORTAMOS EL HOOK
-
 interface SettingRowProps {
   icon: keyof typeof FontAwesome.glyphMap;
   title: string;
@@ -15,6 +15,7 @@ export default function SettingsScreen() {
   const { isDarkMode, toggleTheme, theme } = useTheme(); 
   
   const [notifications, setNotifications] = useState(true);
+  const router = useRouter();
 
   const SettingRow = ({ icon, title, rightElement, onPress }: SettingRowProps) => (
     <TouchableOpacity 
@@ -54,23 +55,12 @@ export default function SettingsScreen() {
             />
           } 
         />
-        <SettingRow 
-          icon="bell-o" 
-          title="Notificaciones" 
-          rightElement={
-            <Switch 
-              value={notifications} 
-              onValueChange={setNotifications} 
-              trackColor={{ false: '#767577', true: theme.primary }}
-            />
-          } 
-        />
         <SettingRow icon="language" title="Idioma" onPress={() => console.log('Idioma')} />
       </View>
 
-      <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Información</Text>
+      <Text style={[styles.sectionTitle, { color: theme.textSecondary }]} >Información</Text>
       <View style={[styles.section, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <SettingRow icon="info-circle" title="Acerca de TACTIQ" onPress={() => console.log('About')} />
+        <SettingRow icon="info-circle" title="Acerca de TACTIQ"  onPress={() => router.push('../about')}  />
         <SettingRow icon="sign-out" title="Cerrar Sesión" onPress={() => console.log('Logout')} />
       </View>
 
