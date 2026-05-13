@@ -186,7 +186,7 @@ export async function getMatches(): Promise<any[]> {
 			const localId = Number(p.idEquipoLocal ?? p.IdEquipoLocal);
 			const rivalId = Number(p.idEquipoVisitante ?? p.IdEquipoVisitante);
 			const localTeam = teamMap.get(localId);
-			const rivalTeam = teamMap.get(rivalId);
+			const rivalTeam = teamMap.get(rivalId); 
 
 			const result = {
 				idPartido: p.idPartido ?? p.IdPartido,
@@ -198,6 +198,7 @@ export async function getMatches(): Promise<any[]> {
 				nombreEquipoVisitante: rivalTeam?.name || p.nombreEquipoVisitante || `Equipo ${rivalId || ''}`,
 				local_logo: localTeam?.logo || p.local_logo || p.imagenLogoLocal || 'https://via.placeholder.com/50',
 				rival_logo: rivalTeam?.logo || p.rival_logo || p.imagenLogoVisitante || 'https://via.placeholder.com/50',
+				jornada: p.jornada,
 				fecha: p.fecha,
 				hora: p.hora,
 				golesLocal: p.golesLocal ?? p.GolesLocal ?? 0,
