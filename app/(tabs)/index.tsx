@@ -2,7 +2,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import MatchCard from '../../src/components/MatchCard';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -70,6 +70,33 @@ export default function MatchListScreen() {
     router.push(`/match/${id_partido}`);
   };
 
+  const handleDeleteMatch = async (id_partido: number) => {
+    Alert.alert(
+      'Eliminar partido',
+      '¿Estás seguro de que quieres eliminar este partido?',
+      [
+        { text: 'Cancelar', onPress: () => {}, style: 'cancel' },
+        {
+          text: 'Eliminar',
+          onPress: async () => {
+            try {
+              const deleted = await db.deleteMatch(id_partido.toString());
+              if (!deleted) {
+                Alert.alert('Error', 'No se pudo eliminar el partido.');
+                return;
+              }
+              setMatches((prevMatches) => prevMatches.filter((m) => m.id_partido !== id_partido));
+            } catch (error) {
+              console.warn('Error deleting match', error);
+              Alert.alert('Error', 'Ocurrió un error al eliminar el partido.');
+            }
+          },
+          style: 'destructive',
+        },
+      ]
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.searchContainer, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
@@ -97,7 +124,8 @@ export default function MatchListScreen() {
           renderItem={({ item }) => (
             <MatchCard 
               match={item} 
-              onPress={() => handlePressMatch(item.id_partido)} 
+              onPress={() => handlePressMatch(item.id_partido)}
+              onDelete={handleDeleteMatch}
             />
           )}
           contentContainerStyle={styles.listContent}

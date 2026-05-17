@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
 interface MatchData {
@@ -14,11 +15,13 @@ interface MatchData {
     score_local?: number,
     score_rival?: number
   },
-  onPress: () => void
+  onPress: () => void,
+  onDelete?: (matchId: number) => void
 }
 
-export default function MatchCard({ match, onPress }: MatchData) {
+export default function MatchCard({ match, onPress, onDelete }: MatchData) {
   const { theme } = useTheme();
+  const [showDelete, setShowDelete] = useState(false);
 
   // Cambiar la fecha por si los partidos aun no tienen fecha asignada
   let dateString = "TBD"; // Texto por defecto (To Be Determined)
@@ -44,6 +47,17 @@ export default function MatchCard({ match, onPress }: MatchData) {
       });
     }
   }
+
+  const handleLongPress = () => {
+    setShowDelete(true);
+  };
+
+  const handleDelete = () => {
+    setShowDelete(false);
+    if (onDelete) {
+      onDelete(match.id_partido);
+    }
+  };
 
   const renderCenterContent = () => {
     // Si el partido ya se jugó
@@ -84,41 +98,58 @@ export default function MatchCard({ match, onPress }: MatchData) {
   };
 
   return (
-    <TouchableOpacity 
-      style={[styles.cardContainer, { backgroundColor: theme.card, borderColor: theme.border }]} 
-      onPress={onPress}
-    >
-      {/* Equipo Local */}
-      <View style={styles.teamSide}>
-        <Image source={{ uri: match.local_logo || 'https://via.placeholder.com/45' }} style={styles.logo} />
-        <Text numberOfLines={1} style={[styles.teamName, { color: theme.text }]}>
-            {match.local_nombre}
-        </Text>
-      </View>
-      
-      {/* Centro dinámico */}
-      <View style={styles.centerContainer}>
-        {renderCenterContent()}
-      </View>
+    <View style={styles.cardWrapper}>
+      <TouchableOpacity 
+        style={[styles.cardContainer, { backgroundColor: theme.card, borderColor: theme.border }]} 
+        onPress={onPress}
+        onLongPress={handleLongPress}
+        delayLongPress={500}
+      >
+        {/* Equipo Local */}
+        <View style={styles.teamSide}>
+          <Image source={{ uri: match.local_logo || 'https://via.placeholder.com/45' }} style={styles.logo} />
+          <Text numberOfLines={1} style={[styles.teamName, { color: theme.text }]}>
+              {match.local_nombre}
+          </Text>
+        </View>
+        
+        {/* Centro dinámico */}
+        <View style={styles.centerContainer}>
+          {renderCenterContent()}
+        </View>
 
-      {/* Equipo Rival */}
-      <View style={styles.teamSide}>
-        <Image source={{ uri: match.rival_logo || 'https://via.placeholder.com/45' }} style={styles.logo} />
-        <Text numberOfLines={1} style={[styles.teamName, { color: theme.text }]}>
-            {match.rival_nombre}
-        </Text>
-      </View>
-    </TouchableOpacity>
+        {/* Equipo Rival */}
+        <View style={styles.teamSide}>
+          <Image source={{ uri: match.rival_logo || 'https://via.placeholder.com/45' }} style={styles.logo} />
+          <Text numberOfLines={1} style={[styles.teamName, { color: theme.text }]}>
+              {match.rival_nombre}
+          </Text>
+        </View>
+      </TouchableOpacity>
+
+      {/* Botón de eliminar (aparece con long press) */}
+      {showDelete && onDelete && (
+        <TouchableOpacity 
+          style={[styles.deleteButton, { backgroundColor: '#dc3545' }]}
+          onPress={handleDelete}
+        >
+          <FontAwesome name="trash" size={18} color="#FFF" />
+        </TouchableOpacity>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  cardWrapper: {
+    position: 'relative',
+    marginBottom: 12,
+  },
   cardContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    marginBottom: 12,
     borderRadius: 12,
     borderWidth: 1,
     elevation: 3,
@@ -167,4 +198,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '400',
   },
+  deleteButton: {
+    position: 'absolute',
+    right: 10,
+    top: 10,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+  }
 });

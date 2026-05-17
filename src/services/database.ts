@@ -601,6 +601,48 @@ export async function login(email: string, password: string): Promise<{ token: s
 	}
 }
 
+export async function deleteEvent(matchId: string, eventId: string): Promise<boolean> {
+	try {
+		const url = `${API_BASE}/api/partidos/${matchId}/eventos/${eventId}`;
+		console.log(`Deleting event at: ${url}`);
+		const res = await fetch(url, {
+			method: 'DELETE',
+			headers: headers(),
+		});
+		if (!res.ok) throw new Error(`Status ${res.status}`);
+		
+		// Remove from cache
+		const cached = await readCachedMatchEvents(matchId);
+		const remaining = cached.filter((item: any) => String(item?.id) !== String(eventId));
+		await AsyncStorage.setItem(`${MATCH_EVENTS_CACHE_PREFIX}${matchId}`, JSON.stringify(remaining));
+		
+		return true;
+	} catch (err) {
+		console.warn('deleteEvent failed', err);
+		return false;
+	}
+}
+
+export async function deleteMatch(matchId: string): Promise<boolean> {
+	try {
+		const url = `${API_BASE}/api/partidos/${matchId}`;
+		console.log(`Deleting match at: ${url}`);
+		const res = await fetch(url, {
+			method: 'DELETE',
+			headers: headers(),
+		});
+		if (!res.ok) throw new Error(`Status ${res.status}`);
+		
+		// Clear events cache for this match
+		await AsyncStorage.removeItem(`${MATCH_EVENTS_CACHE_PREFIX}${matchId}`);
+		
+		return true;
+	} catch (err) {
+		console.warn('deleteMatch failed', err);
+		return false;
+	}
+}
+
 // Exports utility so app can configure base url and auth token at runtime.
 export default {
 	setApiBase,
@@ -611,6 +653,9 @@ export default {
 	getPlayer,
 	getMatch,
 	addEvent,
+	updateEvent,
+	deleteEvent,
 	addMatch,
+	deleteMatch,
 	login,
 };

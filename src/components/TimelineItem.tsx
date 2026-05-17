@@ -1,6 +1,6 @@
 // Archivo: src/components/TimelineItem.tsx
 import { FontAwesome } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext'; // Importamos el contexto global
 import { TimelineEvent } from './AddEventModal';
@@ -9,12 +9,14 @@ type FontAwesomeIconName = React.ComponentProps<typeof FontAwesome>['name'];
 
 interface TimeLineData {
   event: TimelineEvent,
-  onEdit: (event: TimelineEvent) => void
+  onEdit: (event: TimelineEvent) => void,
+  onDelete?: (event: TimelineEvent) => void
 }
 
-export default function TimelineItem({ event, onEdit }: TimeLineData) {
+export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) {
   const { theme } = useTheme(); // Extraemos el tema actual
 
+  const [showDelete, setShowDelete] = useState(false);
   // Función para devolver el icono y color según el tipo de evento
   const getEventStyle = (): { icon: FontAwesomeIconName; color: string; label: string } => {
     switch (event.type) {
@@ -31,6 +33,17 @@ export default function TimelineItem({ event, onEdit }: TimeLineData) {
     }
   };
 
+  const handleLongPress = () => {
+    setShowDelete(true);
+  };
+
+  const handleDelete = () => {
+    setShowDelete(false);
+    if (onDelete) {
+      onDelete(event);
+    }
+  };
+
   const styleDef = getEventStyle();
 
   return (
@@ -44,7 +57,11 @@ export default function TimelineItem({ event, onEdit }: TimeLineData) {
       <View style={[styles.line, { backgroundColor: theme.border }]} />
 
       {/* Contenido del evento con caja adaptada */}
-      <View style={[styles.contentBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <TouchableOpacity 
+        style={[styles.contentBox, { backgroundColor: theme.card, borderColor: theme.border }]}
+        onLongPress={handleLongPress}
+        delayLongPress={500}
+      >
         <View style={styles.eventHeader}>
           <FontAwesome name={styleDef.icon} size={16} color={styleDef.color} style={{ marginRight: 8 }} />
           <Text style={[styles.eventLabel, { color: styleDef.color }]}>{styleDef.label}</Text>
@@ -52,12 +69,23 @@ export default function TimelineItem({ event, onEdit }: TimeLineData) {
         <Text style={[styles.playerName, { color: theme.textSecondary }]}>
           {event.playerName} (Dorsal {event.playerNumber})
         </Text>
-      </View>
-
-      {/* Botón de editar (el lápiz) adaptado al color primario del tema */}
-      <TouchableOpacity onPress={() => onEdit(event)} style={styles.editButton}>
-        <FontAwesome name="pencil" size={20} color={theme.primary} />
       </TouchableOpacity>
+
+      {/* Botones de acción */}
+      <View style={styles.buttonsContainer}>
+        {showDelete && onDelete && (
+          <TouchableOpacity 
+            onPress={handleDelete} 
+            style={[styles.deleteButton, { backgroundColor: '#dc3545' }]}
+          >
+            <FontAwesome name="trash" size={18} color="#FFF" />
+          </TouchableOpacity>
+        )}
+        
+        <TouchableOpacity onPress={() => onEdit(event)} style={styles.editButton}>
+          <FontAwesome name="pencil" size={20} color={theme.primary} />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -101,8 +129,17 @@ const styles = StyleSheet.create({
   playerName: {
     fontSize: 16,
   },
+  buttonsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 5,
+  },
   editButton: {
     padding: 10,
-    marginLeft: 5,
+  },
+  deleteButton: {
+    padding: 10,
+    borderRadius: 6,
+    marginRight: 5,
   }
 });

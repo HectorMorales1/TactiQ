@@ -92,6 +92,37 @@ export default function MatchDetailScreen() {
     setIsAddModalVisible(true);
   };
 
+  const handleDeleteEvent = async (event: TimelineEvent) => {
+    Alert.alert(
+      'Eliminar evento',
+      '¿Estás seguro de que quieres eliminar este evento?',
+      [
+        { text: 'Cancelar', onPress: () => {}, style: 'cancel' },
+        {
+          text: 'Eliminar',
+          onPress: async () => {
+            try {
+              if (!id) {
+                Alert.alert('Error', 'No se encontró el partido.');
+                return;
+              }
+              const deleted = await db.deleteEvent(id as string, event.id);
+              if (!deleted) {
+                Alert.alert('Error', 'No se pudo eliminar el evento.');
+                return;
+              }
+              setEvents((prevEvents) => prevEvents.filter((evt) => evt.id !== event.id));
+            } catch (error) {
+              console.warn('Error deleting event', error);
+              Alert.alert('Error', 'Ocurrió un error al eliminar el evento.');
+            }
+          },
+          style: 'destructive',
+        },
+      ]
+    );
+  };
+
   useEffect(() => {
     let mounted = true;
     async function loadMatch() {
@@ -199,7 +230,7 @@ export default function MatchDetailScreen() {
           data={events}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <TimelineItem event={item} onEdit={handleEditEvent} />
+            <TimelineItem event={item} onEdit={handleEditEvent} onDelete={handleDeleteEvent} />
           )}
           showsVerticalScrollIndicator={false}
         />
