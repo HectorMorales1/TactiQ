@@ -12,6 +12,15 @@ export type TimelineEvent = {
   playerId?: number;
   playerName: string;
   playerNumber: number;
+  second?: number;
+  tipoLanzamiento?: string;
+  resultadoLanzamiento?: string;
+  idSituacion?: number;
+  idZona?: number;
+  idEquipo?: number;
+  marcadorPropio?: number;
+  marcadorRival?: number;
+  descripcion?: string;
 };
 
 type AddEventModalProps = {

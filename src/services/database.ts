@@ -1,6 +1,8 @@
 // Servicio cliente para llamadas al backend que gestiona la base de datos SQL.
 // Preparado para usar un `API_BASE_URL` y un token de autorización.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 export type Player = {
 	id: string;
 	nombre: string;
@@ -39,7 +41,18 @@ export type MatchEvent = {
 	playerId?: number;
 	playerName: string;
 	playerNumber?: number;
+	second?: number;
+	tipoLanzamiento?: string;
+	resultadoLanzamiento?: string;
+	idSituacion?: number;
+	idZona?: number;
+	idEquipo?: number;
+	marcadorPropio?: number;
+	marcadorRival?: number;
+	descripcion?: string;
 };
+
+export type CreateMatchEventPayload = Omit<MatchEvent, 'id'>;
 
 export type CreateMatchPayload = {
 	idEquipoLocal: number;
@@ -54,6 +67,7 @@ export type CreateMatchPayload = {
 
 let API_BASE = (global as any).__API_BASE_URL || 'https://tactiq-tfg-api.onrender.com';
 let authToken: string | null = null;
+const MATCH_EVENTS_CACHE_PREFIX = 'tactiq.match.events:';
 
 export function setApiBase(url: string) {
 	API_BASE = url;
@@ -79,6 +93,29 @@ function unwrapListResponse(data: any): any[] {
 	if (Array.isArray(data?.value)) return data.value;
 	if (Array.isArray(data?.Value)) return data.Value;
 	return [];
+}
+
+async function readCachedMatchEvents(matchId: string): Promise<any[]> {
+	try {
+		const raw = await AsyncStorage.getItem(`${MATCH_EVENTS_CACHE_PREFIX}${matchId}`);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed : [];
+	} catch {
+		return [];
+	}
+}
+
+async function writeCachedMatchEvent(matchId: string, event: any): Promise<void> {
+	try {
+		const current = await readCachedMatchEvents(matchId);
+		const normalizedId = String(event?.id ?? event?.id_evento ?? event?.IdEvento ?? `${matchId}-${Date.now()}`);
+		const nextEvent = { ...event, id: normalizedId };
+		const next = [nextEvent, ...current.filter((item: any) => String(item?.id) !== normalizedId)];
+		await AsyncStorage.setItem(`${MATCH_EVENTS_CACHE_PREFIX}${matchId}`, JSON.stringify(next));
+	} catch (error) {
+		console.warn('writeCachedMatchEvent failed', error);
+	}
 }
 
 // Position mapping removed: the API now exposes `posicion`/`Posicion`
@@ -204,6 +241,12 @@ export async function getMatches(): Promise<any[]> {
 				golesLocal: p.golesLocal ?? p.GolesLocal ?? 0,
 				golesVisitante: p.golesVisitante ?? p.GolesVisitante ?? 0,
 				condicion: p.condicion,
+				// sanciones agregadas desde el backend (si están disponibles)
+				sanciones: {
+					amarillas: p.sancionesAmarillas ?? p.SancionesAmarillas ?? 0,
+					rojas: p.sancionesRojas ?? p.SancionesRojas ?? 0,
+					dos_minutos: p.sanciones2Min ?? p.Sanciones2Min ?? 0,
+				},
 			};
 			console.log('Match result:', result);
 			return result;
@@ -218,12 +261,14 @@ export async function getPlayer(id: string): Promise<Player | null> {
 	try {
 		const baseUrl = `${API_BASE}/api/jugadores/${id}`;
 		const statsUrl = `${API_BASE}/api/jugadores/${id}/estadisticas-temporada`;
+		const matchesUrl = `${API_BASE}/api/partidos`;
 		console.log(`Fetching player from: ${baseUrl}`);
 
-		const [baseRes, statsRes, listRes] = await Promise.all([
+		const [baseRes, statsRes, listRes, matchesRes] = await Promise.all([
 			fetch(baseUrl, { headers: headers() }),
 			fetch(statsUrl, { headers: headers() }),
 			fetch(`${API_BASE}/api/jugadores`, { headers: headers() }),
+			fetch(matchesUrl, { headers: headers() }),
 		]);
 
 		const listData = listRes.ok ? unwrapListResponse(await listRes.json()) : [];
@@ -255,10 +300,35 @@ export async function getPlayer(id: string): Promise<Player | null> {
 		const totalParadas = asNumber(statsPayload?.totalParadas, statsPayload?.total_paradas);
 		const totalPostes = asNumber(statsPayload?.totalPostes, statsPayload?.total_postes);
 		const totalFuera = asNumber(statsPayload?.totalFuera, statsPayload?.total_fuera);
-		const totalSanciones =
-			asNumber(statsPayload?.sanciones2Mins, statsPayload?.sanciones_2mins_1, statsPayload?.sancion_2mins_1) +
-			asNumber(statsPayload?.sancionesRojas, statsPayload?.sanciones_rojas, statsPayload?.sancion_roja) +
-			asNumber(statsPayload?.sancionesAmarillas, statsPayload?.sanciones_amarillas, statsPayload?.sancion_amarilla);
+
+		let totalValoracionPartidos = 0;
+		let totalSancionesPartidos = 0;
+
+		const playerId = Number(id);
+		const partidos = matchesRes.ok ? unwrapListResponse(await matchesRes.json()) : [];
+		for (const partido of partidos) {
+			const partidoId = partido?.idPartido ?? partido?.IdPartido;
+			if (!partidoId) continue;
+			const matchRes = await fetch(`${API_BASE}/api/partidos/${partidoId}`, { headers: headers() });
+			if (!matchRes.ok) continue;
+			const matchData = await matchRes.json();
+			const statJugador = (matchData?.estadisticasJugadores || []).find((row: any) => Number(row?.idJugador) === playerId);
+			if (!statJugador) continue;
+
+			totalValoracionPartidos += asNumber(statJugador?.valoracion);
+			totalSancionesPartidos +=
+				asNumber(statJugador?.sanciones?.amarillas) +
+				asNumber(statJugador?.sanciones?.dos_minutos_1) +
+				asNumber(statJugador?.sanciones?.dos_minutos_2) +
+				asNumber(statJugador?.sanciones?.roja) +
+				asNumber(statJugador?.sanciones?.azul);
+		}
+
+		const totalSanciones = totalSancionesPartidos > 0
+			? totalSancionesPartidos
+			: asNumber(statsPayload?.sanciones2Mins, statsPayload?.sanciones_2mins_1, statsPayload?.sancion_2mins_1)
+				+ asNumber(statsPayload?.sancionesRojas, statsPayload?.sanciones_rojas, statsPayload?.sancion_roja)
+				+ asNumber(statsPayload?.sancionesAmarillas, statsPayload?.sanciones_amarillas, statsPayload?.sancion_amarilla);
 		const rawPosicion = j.posicion ?? j.Posicion;
 		const rawRolEspecifico = j.rolEspecifico ?? j.RolEspecifico;
 		const isPortero = /portero/i.test(`${rawRolEspecifico ?? ''} ${rawPosicion ?? ''}`);
@@ -306,9 +376,11 @@ export async function getPlayer(id: string): Promise<Player | null> {
 				lanzados: totalLanzamientos,
 				goles: totalGoles,
 				sanciones: totalSanciones,
-				valoracion: isPortero
-					? eficaciaParadas
-					: Number(statsPayload?.valoracionGlobal ?? statsPayload?.porcentajeGol ?? 0),
+				valoracion: totalValoracionPartidos !== 0
+					? Number(totalValoracionPartidos.toFixed(1))
+					: (isPortero
+						? eficaciaParadas
+						: Number(statsPayload?.valoracionGlobal ?? statsPayload?.porcentajeGol ?? 0)),
 				paradas: totalParadas,
 				postes: totalPostes,
 				fuera: totalFuera,
@@ -322,7 +394,7 @@ export async function getPlayer(id: string): Promise<Player | null> {
 	}
 }
 
-export async function addEvent(matchId: string, event: Omit<MatchEvent, 'id'>): Promise<MatchEvent | null> {
+export async function addEvent(matchId: string, event: CreateMatchEventPayload): Promise<MatchEvent | null> {
 	try {
 		const url = `${API_BASE}/api/partidos/${matchId}/eventos`;
 		console.log(`Adding event to: ${url}`, event);
@@ -332,7 +404,18 @@ export async function addEvent(matchId: string, event: Omit<MatchEvent, 'id'>): 
 			body: JSON.stringify(event),
 		});
 		if (!res.ok) throw new Error(`Status ${res.status}`);
-		return await res.json();
+		const data = await res.json();
+		const savedEvent = {
+			...event,
+			id: data?.id ?? data?.id_evento ?? data?.IdEvento ?? `${matchId}-${Date.now()}`,
+			minute: data?.minute ?? event.minute,
+			type: data?.type ?? event.type,
+			playerId: data?.playerId ?? event.playerId,
+			playerName: data?.playerName ?? event.playerName,
+			playerNumber: data?.playerNumber ?? event.playerNumber,
+		};
+		await writeCachedMatchEvent(matchId, savedEvent);
+		return savedEvent;
 	} catch (err) {
 		console.warn('addEvent failed', err);
 		return null;
@@ -370,10 +453,11 @@ export async function getMatch(matchId: string): Promise<any | null> {
 	try {
 		const url = `${API_BASE}/api/partidos/${matchId}`;
 		console.log(`Fetching match from: ${url}`);
-		const [res, matchesRes, teamsRes] = await Promise.all([
+		const [res, matchesRes, teamsRes, eventsRes] = await Promise.all([
 			fetch(url, { headers: headers() }),
 			fetch(`${API_BASE}/api/partidos`, { headers: headers() }),
 			fetch(`${API_BASE}/api/equipos`, { headers: headers() }),
+			fetch(`${API_BASE}/api/partidos/${matchId}/eventos`, { headers: headers() }),
 		]);
 
 		const matchesData = matchesRes.ok ? unwrapListResponse(await matchesRes.json()) : [];
@@ -419,6 +503,13 @@ export async function getMatch(matchId: string): Promise<any | null> {
 			console.warn('getMatch returned status', res.status);
 			return null;
 		}
+		// Parse events response (may be absent)
+		const eventsData = eventsRes && eventsRes.ok ? await eventsRes.json() : [];
+		let eventsList = Array.isArray(eventsData) ? eventsData : unwrapListResponse(eventsData);
+		if (!eventsList.length) {
+			eventsList = await readCachedMatchEvents(matchId);
+		}
+
 		// Map response to match object
 		// Note: Detail endpoint returns equipoLocal/equipoVisitante with id, nombre, goles, imagenLogo
 		return {
@@ -433,6 +524,25 @@ export async function getMatch(matchId: string): Promise<any | null> {
 			score_rival: j.equipoVisitante?.goles ?? null,
 			condicion: j.condicion,
 			estadisticasJugadores: j.estadisticasJugadores || [],
+			eventos: eventsList.map((ev: any, idx: number) => ({
+				id: ev.id_evento ?? ev.id ?? `${matchId}-${idx}`,
+				minuto: ev.minuto ?? ev.minute ?? 0,
+				tipoEvento: ev.tipoEvento ?? ev.tipoEvento ?? ev.type ?? ev.tipo_evento,
+				nombreJugador: ev.nombreJugador ?? ev.playerName ?? ev.nombreJugador ?? null,
+				nombreEquipo: ev.nombreEquipo ?? ev.nombreEquipo ?? null,
+				playerId: ev.playerId ?? ev.id_jugador ?? ev.idJugador ?? undefined,
+				playerNumber: ev.playerNumber ?? ev.dorsal ?? undefined,
+				second: ev.second ?? ev.segundo ?? undefined,
+				tipoLanzamiento: ev.tipoLanzamiento ?? ev.tipo_lanzamiento ?? undefined,
+				resultadoLanzamiento: ev.resultadoLanzamiento ?? ev.resultado_lanzamiento ?? undefined,
+				idSituacion: ev.idSituacion ?? ev.id_situacion ?? undefined,
+				idZona: ev.idZona ?? ev.id_zona ?? undefined,
+				idEquipo: ev.idEquipo ?? ev.id_equipo ?? undefined,
+				marcadorPropio: ev.marcadorPropio ?? ev.marcador_propio ?? undefined,
+				marcadorRival: ev.marcadorRival ?? ev.marcador_rival ?? undefined,
+				descripcion: ev.descripcion ?? ev.Descripcion ?? undefined,
+			})),
+			sanciones: j.sanciones || j.Sanciones || { amarillas: 0, rojas: 0, dos_minutos: 0 },
 		};
 	} catch (err) {
 		console.warn('getMatch failed', err);

@@ -7,59 +7,19 @@ import AddEventModal, { TimelineEvent } from '../../src/components/AddEventModal
 import TimelineItem from '../../src/components/TimelineItem';
 import { useTheme } from '../../src/context/ThemeContext'; // Importamos el contexto
 import db from '../../src/services/database';
-import initialEvents from '../consts/events';
 import mockMatches from '../consts/matches';
 
 export default function MatchDetailScreen() {
   const { theme } = useTheme(); // Extraemos el tema actual
 
   const { id } = useLocalSearchParams();
-  const [events, setEvents] = useState(initialEvents);
+  const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [eventToEdit, setEventToEdit] = useState<TimelineEvent | null>(null);
   const [match, setMatch] = useState<any | null>(null);
   const [loadingMatch, setLoadingMatch] = useState(true);
   const fallbackMatch = mockMatches.find(m => m.id_partido === Number(id));
   const router = useRouter(); 
-
-  // Generate timeline events from player statistics (injuries, cards, etc.)
-  const generateEventsFromStats = (stats: any[]) => {
-    const generatedEvents: TimelineEvent[] = [];
-    
-    stats.forEach((stat: any, idx: number) => {
-      if (stat.sanciones) {
-        if (stat.sanciones.amarillas && stat.sanciones.amarillas > 0) {
-          generatedEvents.push({
-            id: `${idx}-amarilla`,
-            minute: 0, 
-            type: 'amarilla',
-            playerName: stat.nombreJugador,
-            playerNumber: stat.dorsal,
-          });
-        }
-        if (stat.sanciones.roja) {
-          generatedEvents.push({
-            id: `${idx}-roja`,
-            minute: 0,
-            type: 'roja',
-            playerName: stat.nombreJugador,
-            playerNumber: stat.dorsal,
-          });
-        }
-        if ((stat.sanciones.dos_minutos_1 || stat.sanciones.dos_minutos_2) && stat.sanciones.dos_minutos_1) {
-          generatedEvents.push({
-            id: `${idx}-2min`,
-            minute: 0,
-            type: '2min',
-            playerName: stat.nombreJugador,
-            playerNumber: stat.dorsal,
-          });
-        }
-      }
-    });
-    
-    return generatedEvents.length > 0 ? generatedEvents : initialEvents;
-  };
   
   const handleUploadVideo = () => {
     router.push(`/upload-video/${id}`);
@@ -83,6 +43,15 @@ export default function MatchDetailScreen() {
         playerId: newEvent.playerId,
         playerName: newEvent.playerName,
         playerNumber: newEvent.playerNumber,
+        second: newEvent.second,
+        tipoLanzamiento: newEvent.tipoLanzamiento,
+        resultadoLanzamiento: newEvent.resultadoLanzamiento,
+        idSituacion: newEvent.idSituacion,
+        idZona: newEvent.idZona,
+        idEquipo: newEvent.idEquipo,
+        marcadorPropio: newEvent.marcadorPropio,
+        marcadorRival: newEvent.marcadorRival,
+        descripcion: newEvent.descripcion,
       });
 
       if (!saved) {
@@ -122,10 +91,29 @@ export default function MatchDetailScreen() {
         const m = await db.getMatch(id as string);
         if (mounted) {
           setMatch(m || fallbackMatch || null);
-          // Generate events from player statistics
-          if (m?.estadisticasJugadores) {
-            const generatedEvents = generateEventsFromStats(m.estadisticasJugadores);
-            setEvents(generatedEvents);
+          if (m) {
+            if (m.eventos && Array.isArray(m.eventos) && m.eventos.length > 0) {
+              const mapped = m.eventos.map((ev: any, idx: number) => {
+                const rawType = String(ev.tipoEvento ?? ev.type ?? ev.tipo_evento ?? '').toLowerCase();
+                let mappedType: TimelineEvent['type'] = 'evento' as any;
+                if (rawType.includes('amarill')) mappedType = 'amarilla';
+                else if (rawType.includes('roja')) mappedType = 'roja';
+                else if (rawType.includes('2min') || rawType.includes('exclusion')) mappedType = '2min';
+                else if (rawType.includes('gol') || rawType.includes('lanzamiento')) mappedType = 'gol';
+
+                return {
+                  id: ev.id?.toString() || `${m.id}-${idx}`,
+                  minute: Number(ev.minuto ?? ev.minute ?? 0),
+                  type: mappedType,
+                  playerId: ev.playerId ?? ev.id_jugador ?? undefined,
+                  playerName: ev.nombreJugador ?? ev.playerName ?? ev.nombreEquipo ?? 'Evento',
+                  playerNumber: ev.playerNumber ?? 0,
+                } as TimelineEvent;
+              });
+              setEvents(mapped);
+            } else {
+              setEvents([]);
+            }
           }
         }
       } catch (err) {
