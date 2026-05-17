@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
@@ -22,6 +22,7 @@ interface MatchData {
 export default function MatchCard({ match, onPress, onDelete }: MatchData) {
   const { theme } = useTheme();
   const [showDelete, setShowDelete] = useState(false);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
   // Cambiar la fecha por si los partidos aun no tienen fecha asignada
   let dateString = "TBD"; // Texto por defecto (To Be Determined)
@@ -49,14 +50,13 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
   }
 
   const handleLongPress = () => {
+    console.log('MatchCard: delete pressed for', match.id_partido);
     setShowDelete(true);
   };
 
   const handleDelete = () => {
-    setShowDelete(false);
-    if (onDelete) {
-      onDelete(match.id_partido);
-    }
+    console.log('MatchCard: confirm delete for', match.id_partido);
+    setShowConfirmDelete(true);
   };
 
   const renderCenterContent = () => {
@@ -127,15 +127,40 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
         </View>
       </TouchableOpacity>
 
-      {/* Botón de eliminar (aparece con long press) */}
       {showDelete && onDelete && (
-        <TouchableOpacity 
+        <Pressable
+          testID="match-delete-button"
           style={[styles.deleteButton, { backgroundColor: '#dc3545' }]}
           onPress={handleDelete}
+          hitSlop={12}
         >
           <FontAwesome name="trash" size={18} color="#FFF" />
-        </TouchableOpacity>
+        </Pressable>
       )}
+
+      <Modal visible={showConfirmDelete} transparent animationType="fade" onRequestClose={() => setShowConfirmDelete(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowConfirmDelete(false)}>
+          <Pressable style={[styles.confirmCard, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => {}}>
+            <Text style={[styles.confirmTitle, { color: theme.text }]}>Eliminar partido</Text>
+            <Text style={[styles.confirmText, { color: theme.textSecondary }]}>¿Estás seguro de que quieres eliminar este partido?</Text>
+            <View style={styles.confirmButtons}>
+              <TouchableOpacity style={[styles.cancelButton, { borderColor: theme.border }]} onPress={() => setShowConfirmDelete(false)}>
+                <Text style={[styles.cancelButtonText, { color: theme.text }]}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmButton, { backgroundColor: '#dc3545' }]}
+                onPress={() => {
+                  setShowConfirmDelete(false);
+                  setShowDelete(false);
+                  onDelete?.(match.id_partido);
+                }}
+              >
+                <Text style={styles.confirmButtonText}>Eliminar</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -144,6 +169,7 @@ const styles = StyleSheet.create({
   cardWrapper: {
     position: 'relative',
     marginBottom: 12,
+    overflow: 'visible',
   },
   cardContainer: {
     flexDirection: 'row',
@@ -207,10 +233,57 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 5,
+    elevation: 10,
+    zIndex: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 18,
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  confirmText: {
+    fontSize: 15,
+    marginBottom: 16,
+  },
+  confirmButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  cancelButton: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  cancelButtonText: {
+    fontWeight: '600',
+  },
+  confirmButton: {
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  confirmButtonText: {
+    color: '#FFF',
+    fontWeight: '700',
   }
 });

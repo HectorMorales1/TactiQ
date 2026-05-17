@@ -71,30 +71,19 @@ export default function MatchListScreen() {
   };
 
   const handleDeleteMatch = async (id_partido: number) => {
-    Alert.alert(
-      'Eliminar partido',
-      '¿Estás seguro de que quieres eliminar este partido?',
-      [
-        { text: 'Cancelar', onPress: () => {}, style: 'cancel' },
-        {
-          text: 'Eliminar',
-          onPress: async () => {
-            try {
-              const deleted = await db.deleteMatch(id_partido.toString());
-              if (!deleted) {
-                Alert.alert('Error', 'No se pudo eliminar el partido.');
-                return;
-              }
-              setMatches((prevMatches) => prevMatches.filter((m) => m.id_partido !== id_partido));
-            } catch (error) {
-              console.warn('Error deleting match', error);
-              Alert.alert('Error', 'Ocurrió un error al eliminar el partido.');
-            }
-          },
-          style: 'destructive',
-        },
-      ]
-    );
+    try {
+      console.log('index: request delete match', id_partido);
+      const deleted = await db.deleteMatch(id_partido.toString());
+      console.log('index: deleteMatch result', deleted);
+      if (!deleted) {
+        Alert.alert('Error', 'No se pudo eliminar el partido.');
+        return;
+      }
+      setMatches((prevMatches) => prevMatches.filter((m) => m.id_partido !== id_partido));
+    } catch (error) {
+      console.warn('Error deleting match', error);
+      Alert.alert('Error', 'Ocurrió un error al eliminar el partido.');
+    }
   };
 
   return (
