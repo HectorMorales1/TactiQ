@@ -53,6 +53,7 @@ export type MatchEvent = {
 };
 
 export type CreateMatchEventPayload = Omit<MatchEvent, 'id'>;
+export type UpdateMatchEventPayload = Omit<MatchEvent, 'id'>;
 
 export type CreateMatchPayload = {
 	idEquipoLocal: number;
@@ -422,6 +423,34 @@ export async function addEvent(matchId: string, event: CreateMatchEventPayload):
 	}
 }
 
+export async function updateEvent(matchId: string, eventId: string, event: UpdateMatchEventPayload): Promise<MatchEvent | null> {
+	try {
+		const url = `${API_BASE}/api/partidos/${matchId}/eventos/${eventId}`;
+		console.log(`Updating event at: ${url}`, event);
+		const res = await fetch(url, {
+			method: 'PUT',
+			headers: headers(),
+			body: JSON.stringify(event),
+		});
+		if (!res.ok) throw new Error(`Status ${res.status}`);
+		const data = await res.json();
+		const updatedEvent = {
+			...event,
+			id: data?.id ?? eventId,
+			minute: data?.minute ?? event.minute,
+			type: data?.type ?? event.type,
+			playerId: data?.playerId ?? event.playerId,
+			playerName: data?.playerName ?? event.playerName,
+			playerNumber: data?.playerNumber ?? event.playerNumber,
+		};
+		await writeCachedMatchEvent(matchId, updatedEvent);
+		return updatedEvent;
+	} catch (err) {
+		console.warn('updateEvent failed', err);
+		return null;
+	}
+}
+
 export async function addMatch(payload: CreateMatchPayload): Promise<any | null> {
 	try {
 		const url = `${API_BASE}/api/partidos`;
@@ -525,7 +554,7 @@ export async function getMatch(matchId: string): Promise<any | null> {
 			condicion: j.condicion,
 			estadisticasJugadores: j.estadisticasJugadores || [],
 			eventos: eventsList.map((ev: any, idx: number) => ({
-				id: ev.id_evento ?? ev.id ?? `${matchId}-${idx}`,
+				id: ev.idEvento ?? ev.id_evento ?? ev.id ?? `${matchId}-${idx}`,
 				minuto: ev.minuto ?? ev.minute ?? 0,
 				tipoEvento: ev.tipoEvento ?? ev.tipoEvento ?? ev.type ?? ev.tipo_evento,
 				nombreJugador: ev.nombreJugador ?? ev.playerName ?? ev.nombreJugador ?? null,

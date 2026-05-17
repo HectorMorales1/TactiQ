@@ -83,21 +83,28 @@ export default function AddEventModal({ visible, onClose, onSave, eventToEdit = 
 
     loadPlayers();
 
-    if (eventToEdit) {
-      setMinute(eventToEdit.minute.toString());
-      setType(eventToEdit.type);
-      const player = players.find((item) => item.id === eventToEdit.playerId?.toString())
-        || players.find((item) => item.nombre === eventToEdit.playerName);
-      setSelectedPlayerId(player?.id ?? '');
-      return;
+    if (!eventToEdit) {
+      setMinute('');
+      setType('gol');
+      setSelectedPlayerId('');
     }
-
-    setMinute('');
-    setType('gol');
-    setSelectedPlayerId('');
 
     return () => { mounted = false; };
   }, [visible, eventToEdit]);
+
+  useEffect(() => {
+    if (!visible || !eventToEdit) {
+      return;
+    }
+
+    setMinute(eventToEdit.minute.toString());
+    setType(eventToEdit.type);
+
+    const player = players.find((item) => item.id === eventToEdit.playerId?.toString())
+      || players.find((item) => item.nombre === eventToEdit.playerName);
+
+    setSelectedPlayerId(player?.id ?? eventToEdit.playerId?.toString() ?? '');
+  }, [visible, eventToEdit, players]);
 
   const handleSave = () => {
     if (!minute || !selectedPlayerId) {

@@ -37,7 +37,7 @@ export default function MatchDetailScreen() {
         return;
       }
 
-      const saved = await db.addEvent(id as string, {
+      const payload = {
         minute: newEvent.minute,
         type: newEvent.type,
         playerId: newEvent.playerId,
@@ -52,10 +52,15 @@ export default function MatchDetailScreen() {
         marcadorPropio: newEvent.marcadorPropio,
         marcadorRival: newEvent.marcadorRival,
         descripcion: newEvent.descripcion,
-      });
+      };
+
+      const isEditing = !!eventToEdit;
+      const saved = isEditing
+        ? await db.updateEvent(id as string, newEvent.id, payload)
+        : await db.addEvent(id as string, payload);
 
       if (!saved) {
-        Alert.alert('Error', 'No se pudo guardar el evento en la API.');
+        Alert.alert('Error', isEditing ? 'No se pudo editar el evento en la API.' : 'No se pudo guardar el evento en la API.');
         return;
       }
 
@@ -68,7 +73,12 @@ export default function MatchDetailScreen() {
         playerNumber: saved.playerNumber ?? newEvent.playerNumber ?? 0,
       };
 
-      setEvents((prevEvents) => [eventFromApi, ...prevEvents]);
+      setEvents((prevEvents) => {
+        if (isEditing) {
+          return prevEvents.map((evt) => (evt.id === newEvent.id ? eventFromApi : evt));
+        }
+        return [eventFromApi, ...prevEvents];
+      });
       setEventToEdit(null);
       setIsAddModalVisible(false);
     } catch (error) {
@@ -102,12 +112,12 @@ export default function MatchDetailScreen() {
                 else if (rawType.includes('gol') || rawType.includes('lanzamiento')) mappedType = 'gol';
 
                 return {
-                  id: ev.id?.toString() || `${m.id}-${idx}`,
+                  id: (ev.idEvento ?? ev.id)?.toString() || `${m.id}-${idx}`,
                   minute: Number(ev.minuto ?? ev.minute ?? 0),
                   type: mappedType,
                   playerId: ev.playerId ?? ev.id_jugador ?? undefined,
                   playerName: ev.nombreJugador ?? ev.playerName ?? ev.nombreEquipo ?? 'Evento',
-                  playerNumber: ev.playerNumber ?? 0,
+                  playerNumber: ev.playerNumber ?? ev.dorsal ?? 0,
                 } as TimelineEvent;
               });
               setEvents(mapped);
