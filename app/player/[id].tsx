@@ -114,6 +114,10 @@ export default function PlayerDetailScreen() {
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Sanciones</Text>
               <Text style={[styles.statValue, { color: theme.text }]}>{player?.stats?.sanciones ?? '—'}</Text>
             </View>
+            <View style={[styles.statBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Valoración</Text>
+              <Text style={[styles.statValue, { color: '#28a745' }]}>{player?.stats?.valoracion ?? '—'}</Text>
+            </View>
             
           </>
         )}
