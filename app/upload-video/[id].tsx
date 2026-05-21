@@ -1,17 +1,18 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../src/context/ThemeContext'; // Importamos el contexto (Ajusta la ruta si es necesario)
 
 export default function UploadVideoScreen() {
-    const { theme } = useTheme(); // Extraemos el tema actual
+    const { theme } = useTheme(); 
     const { id } = useLocalSearchParams();
+    const router = useRouter(); 
     const [loading, setLoading] = useState(false);
 
     const selectAndUploadVideo = async () => {
         try {
-            // 1. Seleccionar el video
+            // Dejamos que el usuario seleccione el vídeo para la demo visual
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ["videos"],
                 allowsEditing: true,
@@ -21,9 +22,9 @@ export default function UploadVideoScreen() {
 
             if (result.canceled) return;
 
+            // Simulamos la subida llamando al servidor Flask de AWS
             if (result.assets && result.assets.length > 0) {
-                const video = result.assets[0];
-                await uploadVideo(video);
+                await uploadVideo(); 
             }
         } catch (err) {
             console.error(err);
@@ -31,40 +32,40 @@ export default function UploadVideoScreen() {
         }
     };
 
-    const uploadVideo = async (video: any) => {
+    const uploadVideo = async () => {
         setLoading(true);
 
-        // 2. Crear FormData
-        const formData = new FormData();
-        formData.append('video', {
-            uri: video.uri,
-            name: video.name || 'video.mp4',
-            type: video.type || 'video/mp4',
-        } as any);
-
         try {
-            // 3. Enviar al backend
-            const response = await fetch('https://tu-backend.com', {
+            // Llamamos a tu servidor 
+           const response = await fetch('http://3.88.218.68:5000/iniciar-analisis', {
                 method: 'POST',
-                body: formData,
                 headers: {
-                    'Content-Type': 'multipart/form-data',
+                    'Content-Type': 'application/json',
                 },
             });
 
             const resultData = await response.json();
+            
             if (response.ok) {
-                Alert.alert('Éxito', 'Video subido correctamente');
+                Alert.alert('Éxito', 'Vídeo analizado correctamente. Pasando a revisión...');
+                // Redirigimos a la pantalla de revisión pasando los eventos extraídos
+                router.push({
+                    pathname: "/review-events/[id]", 
+                    params: { 
+                        id: id as string, 
+                        eventosIA: JSON.stringify(resultData.eventos) 
+                    }
+                });
             } else {
-                Alert.alert('Error', resultData.message || 'Error al subir');
+                Alert.alert('Error del Servidor', resultData.message || 'Error al procesar el vídeo');
             }
         } catch (error) {
-            Alert.alert('Error', 'No se pudo conectar con el servidor');
+            Alert.alert('Error', 'No se pudo conectar con AWS. Comprueba la IP y que el servidor disparador.py esté corriendo.');
             console.error(error);
         } finally {
             setLoading(false);
         }
-    };
+    }
 
     return (
         /* Unificamos todo en un solo contenedor principal para que el fondo cubra el 100% */
