@@ -54,7 +54,7 @@ export default function AddMatchScreen() {
     return `${year}-${month}-${day}`;
   };
 
-// para los de iOS y Android, manejamos la selección con estos handlers que se pasan al DateTimePicker. Solo confirmamos el cambio cuando el usuario pulsa "Confirmar" en el modal, no al cambiar la fecha/hora en el picker:
+// para los de iOS y Android
   const onChangeDate = (event: any, selectedDate?: Date) => {
     if (event.type === 'dismissed') { setShowDatePicker(false); return; }
     if (selectedDate) setTempDate(selectedDate);
@@ -78,7 +78,7 @@ export default function AddMatchScreen() {
       if (errors.hora !== '') setErrors({ ...errors, hora: '' });
     }
   };
-//para si es en WEB, usar los inputs nativos de HTML que abren el calendario y reloj del navegador, y manejar sus cambios con estos handlers:
+//en web usamos los de HTML
   const onWebDateChange = (e: any) => {
     const val = e.target.value; // "YYYY-MM-DD"
     if (!val) return;
@@ -89,7 +89,6 @@ export default function AddMatchScreen() {
     setFecha(`${day}/${month}/${year}`);
     if (errors.fecha !== '') setErrors({ ...errors, fecha: '' });
   };
-// Similar para la hora:
   const onWebTimeChange = (e: any) => {
     const val = e.target.value; // "HH:MM"
     if (!val) return;
@@ -233,7 +232,6 @@ export default function AddMatchScreen() {
         </View>
 
         {isWeb ? (
-          // si es web WEB → input HTML nativo que abre el calendario del navegador al hacer clic
           <View style={[styles.input, {
             borderColor: errors.fecha !== '' ? theme.error : theme.border,
             borderWidth: errors.fecha !== '' ? 2 : 1,
@@ -251,7 +249,7 @@ export default function AddMatchScreen() {
             />
           </View>
           ) : (
-            // si no es web para ios o android → picker nativo en modal
+            // si no es web
             <TouchableOpacity
               style={[styles.input, { borderColor: errors.fecha !== '' ? theme.error : theme.border, borderWidth: errors.fecha !== '' ? 2 : 1, justifyContent: 'center' }]}
               onPress={() => { setTempDate(date); setShowDatePicker(true); }}
@@ -288,7 +286,7 @@ export default function AddMatchScreen() {
             />
           </View>
         ) : (
-          // iOS / ANDROID
+          // iOS ANDROID
           <TouchableOpacity
             style={[styles.input, { borderColor: errors.hora !== '' ? theme.error : theme.border, borderWidth: errors.hora !== '' ? 2 : 1, justifyContent: 'center' }]}
             onPress={() => { setTempDate(date); setShowTimePicker(true); }}
@@ -366,9 +364,8 @@ export default function AddMatchScreen() {
               <DateTimePicker
                 value={tempDate}
                 mode="date"
-                // "inline" en iOS: calendario visual expandido, onChange solo al soltar
-                // "spinner" en Android: ruedas, funciona bien con nuestro flujo
-                display={Platform.OS === 'ios' ? 'inline' : 'spinner'}
+                // "nline en iOS
+                // spinner en Android
                 onChange={(event, selectedDate) => {
                   if (selectedDate) setTempDate(selectedDate);
                 }}

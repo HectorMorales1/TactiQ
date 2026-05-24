@@ -1,5 +1,3 @@
-// Cliente para la API de IA encargada de procesar videos.
-// Configurable mediante `AI_API_BASE` y `AI_API_KEY`.
 
 let AI_API_BASE = (global as any).__AI_API_BASE || 'http://localhost:4000';
 let AI_API_KEY: string | null = null;

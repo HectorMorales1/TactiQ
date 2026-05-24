@@ -1,6 +1,6 @@
+import { FontAwesome } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
 interface MatchData {
@@ -24,8 +24,7 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
   const [showDelete, setShowDelete] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
-  // Cambiar la fecha por si los partidos aun no tienen fecha asignada
-  let dateString = "TBD"; // Texto por defecto (To Be Determined)
+  let dateString = "TBD";
   let timeString = "--:--";
 
   const isDateObject = match.fecha instanceof Date;
@@ -34,7 +33,6 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
   if ((isDateObject || isValidStringDate) && match.fecha) {
     const dateObj = isDateObject ? (match.fecha as Date) : new Date(match.fecha as string);
     
-    // Si la fecha es válida para JS
     if (!isNaN(dateObj.getTime())) {
       dateString = dateObj.toLocaleDateString('es-ES', {
         day: '2-digit',
@@ -60,7 +58,6 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
   };
 
   const renderCenterContent = () => {
-    // Si el partido ya se jugó
     if (match.status === 'played') {
       return (
         <View style={styles.centerWrapper}>
@@ -73,7 +70,6 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
         </View>
       );
     } 
-    // Si es el próximo partido con hora confirmada
     else if (match.status === 'next') {
       return (
         <View style={styles.centerWrapper}>
@@ -84,7 +80,6 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
         </View>
       );
     } 
-    // Para partidos programados a futuro sin fecha/hora exacta
     else {
       return (
         <View style={styles.centerWrapper}>
@@ -113,7 +108,6 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
           </Text>
         </View>
         
-        {/* Centro dinámico */}
         <View style={styles.centerContainer}>
           {renderCenterContent()}
         </View>
@@ -201,7 +195,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   centerContainer: {
-    flex: 1.2, // Un poco más de espacio al centro para que no choquen los nombres
+    flex: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
   },

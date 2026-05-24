@@ -31,15 +31,12 @@ export default function PlayersScreen() {
       try {
         const remote = await db.getPlayers();
         if (mounted) {
-          // Map API response to local format
           const mapped = remote.map(p => ({
             id_jugador: p.id,
             nombre: p.nombre,
             edad: p.edad,
             dorsal: p.dorsal,
-            // Prefer specific role (rolEspecifico) over general posicion
               posicion: (p as any).rolEspecifico ?? (p as any).RolEspecifico ?? p.posicion ?? 'N/A',
-              // Also expose rolEspecifico explicitly so child components can read it
               rolEspecifico: (p as any).rolEspecifico ?? (p as any).RolEspecifico ?? p.posicion ?? null,
             foto_url: p.foto_url,
           }));
@@ -58,32 +55,23 @@ export default function PlayersScreen() {
     return () => { mounted = false; };
   }, []);
 
-  // LÓGICA DE FILTRADO
-  // useMemo hace que el filtrado solo se ejecute cuando cambia el texto de 'search'
+  // useMemo hace que el filtrado solo se ejecute cuando cambia el texto de search
   const filteredPlayers = useMemo(() => {
     const query = search.toLowerCase().trim();
     
     if (query === '') return players;
 
     return players.filter((player) => {
-      // 1. Buscamos por nombre
       const nameMatch = player.nombre.toLowerCase().includes(query);
-      
-      // 2. Buscamos por posición
       const positionMatch = (player.posicion || '').toLowerCase().includes(query);
-      
-      // 3. Buscamos por dorsal (convertimos el número a string)
       const dorsalMatch = (player.dorsal || 0).toString().includes(query);
-
       return nameMatch || positionMatch || dorsalMatch;
     });
   }, [search, players]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      
-      {/* Buscador */}
-      <View style={[styles.searchContainer, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+            <View style={[styles.searchContainer, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <View style={[styles.searchBar, { backgroundColor: theme.background }]}>
           <FontAwesome name="search" size={18} color={theme.textSecondary} style={styles.searchIcon} />
           <TextInput 
@@ -103,7 +91,7 @@ export default function PlayersScreen() {
         </View>
       ) : (
         <FlatList
-          data={filteredPlayers} // Usamos la lista filtrada en lugar de mockPlayers
+          data={filteredPlayers} 
           keyExtractor={(item) => item.id_jugador || item.id || Math.random().toString()}
           renderItem={({ item }) => (
             <PlayerListItem 
@@ -112,7 +100,7 @@ export default function PlayersScreen() {
             />
           )}
           contentContainerStyle={{ padding: 15 }}
-          // ESTADO VACÍO: Si no hay resultados, mostramos este mensaje
+          // Vacio
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <FontAwesome name="users" size={50} color={theme.textSecondary} style={{ opacity: 0.3 }} />

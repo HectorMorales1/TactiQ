@@ -2,7 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { useTheme } from '../../src/context/ThemeContext'; // IMPORTAMOS EL HOOK
+import { useTheme } from '../../src/context/ThemeContext';
 interface SettingRowProps {
   icon: keyof typeof FontAwesome.glyphMap;
   title: string;
@@ -11,7 +11,6 @@ interface SettingRowProps {
 }
 
 export default function SettingsScreen() {
-  // EXTRAEMOS LOS DATOS DEL CONTEXTO GLOBAL
   const { isDarkMode, toggleTheme, theme } = useTheme(); 
   
   const [notifications, setNotifications] = useState(true);
@@ -32,7 +31,6 @@ export default function SettingsScreen() {
   );
 
   return (
-    // Aplicamos el color de fondo dinámico
     <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
       
       <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Cuenta</Text>
@@ -49,7 +47,7 @@ export default function SettingsScreen() {
           rightElement={
             <Switch 
               value={isDarkMode} 
-              onValueChange={toggleTheme} // USAMOS LA FUNCIÓN DEL CONTEXTO
+              onValueChange={toggleTheme} 
               trackColor={{ false: '#767577', true: theme.primary }}
               thumbColor={isDarkMode ? '#FFF' : '#f4f3f4'}
             />

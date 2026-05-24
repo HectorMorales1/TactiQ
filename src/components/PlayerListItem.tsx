@@ -58,7 +58,6 @@ interface PlayerData {
     </TouchableOpacity>
   );
 }
-// ESTILOS: He eliminado los backgroundColor, borderColor y color fijos
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',

@@ -1,16 +1,15 @@
-// Archivo: app/match/[id].tsx
 import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AddEventModal, { TimelineEvent } from '../../src/components/AddEventModal';
 import TimelineItem from '../../src/components/TimelineItem';
-import { useTheme } from '../../src/context/ThemeContext'; // Importamos el contexto
+import { useTheme } from '../../src/context/ThemeContext';
 import db from '../../src/services/database';
 import mockMatches from '../consts/matches';
 
 export default function MatchDetailScreen() {
-  const { theme } = useTheme(); // Extraemos el tema actual
+  const { theme } = useTheme(); 
 
   const { id } = useLocalSearchParams();
   const [events, setEvents] = useState<TimelineEvent[]>([]);
@@ -236,7 +235,6 @@ export default function MatchDetailScreen() {
   );
 }
 
-// ESTILOS: Se han limpiado los colores estáticos de fondos y textos adaptables
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -285,7 +283,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 14,
-    color: '#28a745', // Verde semántico mantenido
+    color: '#28a745', 
     fontWeight: '600',
     marginTop: 5,
   },
@@ -297,7 +295,7 @@ const styles = StyleSheet.create({
   aiButton: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#6f42c1', // Morado semántico de IA mantenido
+    backgroundColor: '#6f42c1',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',

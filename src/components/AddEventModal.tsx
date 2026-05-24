@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from 'react-native';
-import { useTheme } from '../context/ThemeContext'; // Importamos el contexto global
-import db from '../services/database'; // Importar el servicio de base de datos
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../context/ThemeContext';
+import db from '../services/database';
 
 type EventType = 'gol' | 'amarilla' | '2min' | 'roja';
 
@@ -153,14 +153,14 @@ export default function AddEventModal({ visible, onClose, onSave, eventToEdit = 
                 key={action.id}
                 style={[
                   styles.actionButton,
-                  { borderColor: theme.border }, // Borde dinámico
+                  { borderColor: theme.border }, // Borde 
                   type === action.id && { backgroundColor: action.color, borderColor: action.color },
                 ]}
                 onPress={() => setType(action.id)}
               >
                 <Text style={[
                   styles.actionText, 
-                  { color: theme.text }, // Texto dinámico
+                  { color: theme.text }, // Texto 
                   type === action.id && styles.actionTextSelected
                 ]}>
                   {action.label}
@@ -213,11 +213,10 @@ export default function AddEventModal({ visible, onClose, onSave, eventToEdit = 
   );
 }
 
-// ESTILOS: Se han limpiado los colores estáticos vinculados a fondos, bordes y textos (excepto el verde de guardar y los seleccionados)
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)', // Un poco más oscuro para que contraste mejor
+    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
   },
   modalContent: {

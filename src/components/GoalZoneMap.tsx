@@ -1,9 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-// Simula una portería dividida en 9 zonas (3x3)
 export default function GoalZoneMap() {
-  // Simulamos que la zona inferior central tiene muchos goles (rojo)
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Zona portería (Mapa de calor)</Text>
@@ -34,6 +32,6 @@ const styles = StyleSheet.create({
   goalFrame: { width: 200, height: 150, borderWidth: 4, borderColor: '#333', borderBottomWidth: 0 },
   row: { flex: 1, flexDirection: 'row' },
   zone: { flex: 1, borderWidth: 1, borderColor: '#CCC', justifyContent: 'center', alignItems: 'center' },
-  hotZone: { backgroundColor: 'rgba(255, 0, 0, 0.5)' }, // Zona caliente en rojo
+  hotZone: { backgroundColor: 'rgba(255, 0, 0, 0.5)' },
   hotText: { color: '#FFF', fontWeight: 'bold' }
 });

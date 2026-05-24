@@ -1,8 +1,7 @@
-// Archivo: src/components/TimelineItem.tsx
 import { FontAwesome } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useTheme } from '../context/ThemeContext'; // Importamos el contexto global
+import { useTheme } from '../context/ThemeContext';
 import { TimelineEvent } from './AddEventModal';
 
 type FontAwesomeIconName = React.ComponentProps<typeof FontAwesome>['name'];
@@ -17,7 +16,6 @@ export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) 
   const { theme } = useTheme(); // Extraemos el tema actual
   const [showDelete, setShowDelete] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
-  // Función para devolver el icono y color según el tipo de evento
   const getEventStyle = (): { icon: FontAwesomeIconName; color: string; label: string } => {
     switch (event.type) {
       case 'gol':
@@ -52,10 +50,10 @@ export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) 
         <Text style={[styles.timeText, { color: theme.text }]}>{event.minute}'</Text>
       </View>
 
-      {/* Línea conectora adaptada al tema */}
+      {/* Línea tiem */}
       <View style={[styles.line, { backgroundColor: theme.border }]} />
 
-      {/* Contenido del evento con caja adaptada */}
+      {/* content del evento */}
       <TouchableOpacity 
         style={[styles.contentBox, { backgroundColor: theme.card, borderColor: theme.border }]}
         onLongPress={handleLongPress}
@@ -114,8 +112,6 @@ export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) 
     </View>
   );
 }
-
-// ESTILOS: He quitado todos los colores fijos
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',

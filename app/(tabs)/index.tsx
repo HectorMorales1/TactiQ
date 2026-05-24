@@ -1,9 +1,8 @@
-// Archivo: app/(tabs)/index.tsx
 import { FontAwesome } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import MatchCard from '../../src/components/MatchCard';
 import { useTheme } from '../../src/context/ThemeContext';
 import db from '../../src/services/database';
@@ -53,7 +52,6 @@ export default function MatchListScreen() {
     }, [loadMatches])
   );
 
-  // LÓGICA DE FILTRADO DE PARTIDOS
   const filteredMatches = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
     if (query === '') return matches;
