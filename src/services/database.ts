@@ -579,22 +579,42 @@ export async function getMatch(matchId: string): Promise<any | null> {
 	}
 }
 
-export async function login(email: string, password: string): Promise<{ token: string; userId: string } | null> {
+export type LoginUser = {
+	idUsuario: number;
+	nombreUsuario: string;
+	correo: string;
+	rol: string;
+	mensaje?: string;
+};
+
+export async function login(correo: string, contrasena: string): Promise<LoginUser | null> {
 	try {
 		const url = `${API_BASE}/api/auth/login`;
 		console.log(`Logging in to: ${url}`);
 		const res = await fetch(url, {
 			method: 'POST',
 			headers: headers(),
-			body: JSON.stringify({ email, password }),
+			body: JSON.stringify({ correo, contrasena }),
 		});
-		if (!res.ok) throw new Error(`Status ${res.status}`);
-		const data = await res.json();
-		// Store token and return user info
-		if (data.data?.token) {
-			setAuthToken(data.data.token);
+		if (!res.ok) {
+			let details = '';
+			try {
+				const err = await res.json();
+				details = err?.error ? `: ${err.error}` : '';
+			} catch {
+				// Ignore parse errors for non-json error responses.
+			}
+			throw new Error(`Status ${res.status}${details}`);
 		}
-		return data.data;
+
+		const data = await res.json();
+		return {
+			idUsuario: Number(data?.idUsuario ?? data?.IdUsuario),
+			nombreUsuario: data?.nombreUsuario ?? data?.NombreUsuario ?? '',
+			correo: data?.correo ?? data?.Correo ?? '',
+			rol: data?.rol ?? data?.Rol ?? '',
+			mensaje: data?.mensaje ?? data?.Mensaje,
+		};
 	} catch (err) {
 		console.warn('login failed', err);
 		return null;

@@ -1,10 +1,45 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import React, { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { useAuth, AuthProvider } from '../src/context/AuthContext';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { setApiBase } from '../src/services/database';
 
 function RootStack() {
+  const { isLoading, isAuthenticated } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
   const { theme } = useTheme();
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const inLogin = String(segments[0] ?? '') === 'login';
+
+    if (!isAuthenticated && !inLogin) {
+      router.replace('/login' as any);
+      return;
+    }
+
+    if (isAuthenticated && inLogin) {
+      router.replace('/(tabs)');
+    }
+  }, [isLoading, isAuthenticated, segments, router]);
+
+  if (isLoading) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: theme.background,
+        }}
+      >
+        <ActivityIndicator size="large" color={theme.primary} />
+      </View>
+    );
+  }
 
   return (
     <Stack
@@ -14,6 +49,7 @@ function RootStack() {
         headerTintColor: theme.text,
       }}
     >
+      <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 
       <Stack.Screen name="match/[id]" options={{ title: 'Partido' }} />
@@ -32,7 +68,9 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <RootStack />
+      <AuthProvider>
+        <RootStack />
+      </AuthProvider>
     </ThemeProvider>
   );
 }
