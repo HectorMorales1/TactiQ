@@ -24,6 +24,19 @@ export type Player = {
 		eficaciaParadas?: number;
 	};
 	zonas?: Array<{ zona: string; lanz: number; gol: number; ef: string }>;
+	golesRecibidos?: Array<{ idZona: number }>;
+	partidosJugados?: Array<{
+		id: string;
+		jornada: number;
+		fecha: string;
+		nombreLocal: string;
+		logoLocal: string;
+		nombreVisitante: string;
+		logoVisitante: string;
+		golesLocal: number;
+		golesRival: number;
+		resultado: string;
+	}>;
 };
 
 export type Team = {
@@ -50,6 +63,18 @@ export type MatchEvent = {
 	marcadorPropio?: number;
 	marcadorRival?: number;
 	descripcion?: string;
+	idEvento?: string;
+	minuto?: number;
+	segundo?: number;
+	tipoEvento?: string;
+	idJugador?: number;
+	nombreJugador?: string;
+	dorsal?: number;
+	id_situacion?: number;
+	id_zona?: number;
+	id_equipo?: number;
+	marcador_propio?: number;
+	marcador_rival?: number;
 };
 
 export type CreateMatchEventPayload = Omit<MatchEvent, 'id'>;
@@ -79,8 +104,8 @@ export function setAuthToken(token: string | null) {
 	authToken = token;
 }
 
-function headers(extra: Record<string,string> = {}) {
-	const h: Record<string,string> = {
+function headers(extra: Record<string, string> = {}) {
+	const h: Record<string, string> = {
 		'Accept': 'application/json',
 		'Content-Type': 'application/json',
 		...extra,
@@ -131,15 +156,15 @@ export async function getPlayers(): Promise<Player[]> {
 		if (!res.ok) throw new Error(`Status ${res.status}`);
 		const data = await res.json();
 		const rows = unwrapListResponse(data);
-		// Map API response to Player type: idJugador -> id, nombreJugador -> nombre
 		return rows.map((j: any) => ({
 			id: j.idJugador?.toString(),
 			nombre: j.nombreJugador,
 			edad: j.edad ?? j.Edad,
 			dorsal: j.dorsal,
 			idPosicion: j.idPosicion ?? j.IdPosicion,
-				posicion: j.rolEspecifico ?? j.RolEspecifico ?? j.posicion ?? j.Posicion,
-				rolEspecifico: j.rolEspecifico ?? j.RolEspecifico,
+			posicion: j.rolEspecifico ?? j.RolEspecifico ?? j.posicion ?? j.Posicion,
+			rolEspecifico: j.rolEspecifico ?? j.RolEspecifico,
+			isPortero: Number(j.idPosicion ?? j.IdPosicion) === 1 || /portero/i.test(`${j.rolEspecifico ?? j.RolEspecifico ?? ''} ${j.posicion ?? j.Posicion ?? ''}`),
 			foto_url: j.imagenJugador || j.ImagenJugador || j.foto_url || 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
 		}));
 	} catch (err) {
@@ -197,7 +222,7 @@ export async function getMatches(): Promise<any[]> {
 
 		const matchesData = await matchesRes.json();
 		const matches = unwrapListResponse(matchesData);
-		
+
 		// Try to get teams, use fallback if fails
 		const teamsRes = await fetch(`${API_BASE}/api/equipos`, { headers: headers() });
 		const teamsData = teamsRes.ok ? await teamsRes.json() : [];
@@ -206,7 +231,7 @@ export async function getMatches(): Promise<any[]> {
 			nombreEquipo: t.nombre,
 			imagenLogo: t.logo,
 		}));
-		
+
 		const teamMap = new Map<number, any>(
 			teamsArray
 				.map((t: any) => ({
@@ -224,7 +249,7 @@ export async function getMatches(): Promise<any[]> {
 			const localId = Number(p.idEquipoLocal ?? p.IdEquipoLocal);
 			const rivalId = Number(p.idEquipoVisitante ?? p.IdEquipoVisitante);
 			const localTeam = teamMap.get(localId);
-			const rivalTeam = teamMap.get(rivalId); 
+			const rivalTeam = teamMap.get(rivalId);
 
 			const result = {
 				idPartido: p.idPartido ?? p.IdPartido,
@@ -242,7 +267,6 @@ export async function getMatches(): Promise<any[]> {
 				golesLocal: p.golesLocal ?? p.GolesLocal ?? 0,
 				golesVisitante: p.golesVisitante ?? p.GolesVisitante ?? 0,
 				condicion: p.condicion,
-				// sanciones agregadas desde el backend (si están disponibles)
 				sanciones: {
 					amarillas: p.sancionesAmarillas ?? p.SancionesAmarillas ?? 0,
 					rojas: p.sancionesRojas ?? p.SancionesRojas ?? 0,
@@ -263,13 +287,14 @@ export async function getPlayer(id: string): Promise<Player | null> {
 		const baseUrl = `${API_BASE}/api/jugadores/${id}`;
 		const statsUrl = `${API_BASE}/api/jugadores/${id}/estadisticas-temporada`;
 		const matchesUrl = `${API_BASE}/api/partidos`;
-		console.log(`Fetching player from: ${baseUrl}`);
 
-		const [baseRes, statsRes, listRes, matchesRes] = await Promise.all([
+		const [baseRes, statsRes, listRes, matchesRes, playerMatchesRes, teamsRes] = await Promise.all([
 			fetch(baseUrl, { headers: headers() }),
 			fetch(statsUrl, { headers: headers() }),
 			fetch(`${API_BASE}/api/jugadores`, { headers: headers() }),
 			fetch(matchesUrl, { headers: headers() }),
+			fetch(`${API_BASE}/api/jugadores/${id}/partidos`, { headers: headers() }),
+			fetch(`${API_BASE}/api/equipos`, { headers: headers() }),
 		]);
 
 		const listData = listRes.ok ? unwrapListResponse(await listRes.json()) : [];
@@ -281,11 +306,26 @@ export async function getPlayer(id: string): Promise<Player | null> {
 		} else if (listPlayer) {
 			j = listPlayer;
 		} else {
-			console.warn('getPlayer returned status', baseRes.status);
 			return null;
 		}
 
 		const statsPayload = statsRes.ok ? await statsRes.json() : null;
+		console.log('statsPayload portero:', JSON.stringify(statsPayload));
+		const playerMatchesData = playerMatchesRes.ok ? await playerMatchesRes.json() : [];
+
+		// Construir el mapa de equipos para enriquecer los partidos del jugador
+		const teamsData = teamsRes.ok ? unwrapListResponse(await teamsRes.json()) : [];
+		const playerTeamMap = new Map<number, any>(
+			teamsData
+				.map((t: any) => ({
+					id: Number(t.idEquipo ?? t.IdEquipo),
+					name: t.nombreEquipo ?? t.NombreEquipo,
+					logo: t.imagenLogo ?? t.ImagenLogo,
+				}))
+				.filter((t: any) => Number.isFinite(t.id) && t.id > 0)
+				.map((t: any) => [t.id, t])
+		);
+
 		const asNumber = (...values: any[]) => {
 			for (const value of values) {
 				if (value !== undefined && value !== null && value !== '') {
@@ -296,6 +336,11 @@ export async function getPlayer(id: string): Promise<Player | null> {
 			return 0;
 		};
 
+		const rawPosicion = j.posicion ?? j.Posicion;
+		const rawRolEspecifico = j.rolEspecifico ?? j.RolEspecifico;
+		const isPortero = Number(j.idPosicion ?? j.IdPosicion) === 1 || /portero/i.test(`${rawRolEspecifico ?? ''} ${rawPosicion ?? ''}`);
+
+		// --- CÁLCULOS ORIGINALES DE JUGADOR DE CAMPO ---
 		const totalLanzamientos = asNumber(statsPayload?.totalLanzamientos, statsPayload?.total_lanzamientos);
 		const totalGoles = asNumber(statsPayload?.totalGoles, statsPayload?.total_goles);
 		const totalParadas = asNumber(statsPayload?.totalParadas, statsPayload?.total_paradas);
@@ -304,38 +349,36 @@ export async function getPlayer(id: string): Promise<Player | null> {
 
 		let totalValoracionPartidos = 0;
 		let totalSancionesPartidos = 0;
-
 		const playerId = Number(id);
 		const partidos = matchesRes.ok ? unwrapListResponse(await matchesRes.json()) : [];
-		for (const partido of partidos) {
-			const partidoId = partido?.idPartido ?? partido?.IdPartido;
-			if (!partidoId) continue;
-			const matchRes = await fetch(`${API_BASE}/api/partidos/${partidoId}`, { headers: headers() });
-			if (!matchRes.ok) continue;
-			const matchData = await matchRes.json();
-			const statJugador = (matchData?.estadisticasJugadores || []).find((row: any) => Number(row?.idJugador) === playerId);
-			if (!statJugador) continue;
 
-			totalValoracionPartidos += asNumber(statJugador?.valoracion);
-			totalSancionesPartidos +=
-				asNumber(statJugador?.sanciones?.amarillas) +
-				asNumber(statJugador?.sanciones?.dos_minutos_1) +
-				asNumber(statJugador?.sanciones?.dos_minutos_2) +
-				asNumber(statJugador?.sanciones?.roja) +
-				asNumber(statJugador?.sanciones?.azul);
+		if (!isPortero) {
+			for (const partido of partidos) {
+				const partidoId = partido?.idPartido ?? partido?.IdPartido;
+				if (!partidoId) continue;
+				const matchRes = await fetch(`${API_BASE}/api/partidos/${partidoId}`, { headers: headers() });
+				if (!matchRes.ok) continue;
+				const matchData = await matchRes.json();
+				const statJugador = (matchData?.estadisticasJugadores || []).find((row: any) => Number(row?.idJugador) === playerId);
+				if (!statJugador) continue;
+
+				totalValoracionPartidos += asNumber(statJugador?.valoracion);
+				totalSancionesPartidos +=
+					asNumber(statJugador?.sanciones?.amarillas) +
+					asNumber(statJugador?.sanciones?.dos_minutos_1) +
+					asNumber(statJugador?.sanciones?.dos_minutos_2) +
+					asNumber(statJugador?.sanciones?.roja) +
+					asNumber(statJugador?.sanciones?.azul);
+			}
 		}
 
 		const totalSanciones = totalSancionesPartidos > 0
 			? totalSancionesPartidos
 			: asNumber(statsPayload?.sanciones2Mins, statsPayload?.sanciones_2mins_1, statsPayload?.sancion_2mins_1)
-				+ asNumber(statsPayload?.sancionesRojas, statsPayload?.sanciones_rojas, statsPayload?.sancion_roja)
-				+ asNumber(statsPayload?.sancionesAmarillas, statsPayload?.sanciones_amarillas, statsPayload?.sancion_amarilla);
-		const rawPosicion = j.posicion ?? j.Posicion;
-		const rawRolEspecifico = j.rolEspecifico ?? j.RolEspecifico;
-		const isPortero = /portero/i.test(`${rawRolEspecifico ?? ''} ${rawPosicion ?? ''}`);
-		const eficaciaParadas = totalLanzamientos > 0
-			? Math.round((totalParadas / totalLanzamientos) * 100)
-			: 0;
+			+ asNumber(statsPayload?.sancionesRojas, statsPayload?.sanciones_rojas, statsPayload?.sancion_roja)
+			+ asNumber(statsPayload?.sancionesAmarillas, statsPayload?.sanciones_amarillas, statsPayload?.sancion_amarilla);
+
+		const eficaciaParadas = totalLanzamientos > 0 ? Math.round((totalParadas / totalLanzamientos) * 100) : 0;
 
 		const zoneRows = [
 			{
@@ -363,6 +406,30 @@ export async function getPlayer(id: string): Promise<Player | null> {
 			ef: row.lanz > 0 ? `${Math.round((row.gol / row.lanz) * 100)}%` : '0%',
 		}));
 
+		// --- MAPEO DE ZONAS DEL PORTERO ---
+		const zonasArray = statsPayload?.golesRecibidosPorZona || statsPayload?.GolesRecibidosPorZona || [];
+
+		const porteroZonas = Array.from({ length: 9 }, (_, index) => {
+			const idDeLaZona = index + 1;
+			const zonaData = zonasArray.find((z: any) => Number(z.idZona ?? z.idzona ?? z.IdZona) === idDeLaZona);
+			const golesEnZona = zonaData ? asNumber(zonaData.golesRecibidos, zonaData.GolesRecibidos) : 0;
+			return {
+				zona: String(idDeLaZona),
+				lanz: golesEnZona,
+				gol: golesEnZona,
+				ef: golesEnZona > 0 ? '100%' : '0%',
+			};
+		});
+		const golesRecibidosExpandidos: { idZona: number }[] = [];
+		if (isPortero) {
+			for (const zona of zonasArray) {
+				const idZona = Number(zona.idZona ?? zona.idzona ?? zona.IdZona);
+				const cantidad = asNumber(zona.golesRecibidos, zona.GolesRecibidos);
+				for (let i = 0; i < cantidad; i++) {
+					golesRecibidosExpandidos.push({ idZona });
+				}
+			}
+		}
 		return {
 			id: (j.idJugador ?? j.IdJugador)?.toString(),
 			nombre: j.nombreJugador ?? j.NombreJugador,
@@ -374,20 +441,41 @@ export async function getPlayer(id: string): Promise<Player | null> {
 			isPortero,
 			foto_url: j.imagenJugador || j.ImagenJugador || j.foto_url || 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
 			stats: {
-				lanzados: totalLanzamientos,
-				goles: totalGoles,
-				sanciones: totalSanciones,
-				valoracion: totalValoracionPartidos !== 0
-					? Number(totalValoracionPartidos.toFixed(1))
-					: (isPortero
-						? eficaciaParadas
-						: Number(statsPayload?.valoracionGlobal ?? statsPayload?.porcentajeGol ?? 0)),
-				paradas: totalParadas,
+				lanzados: isPortero ? asNumber(statsPayload?.LanzamientosRecibidos, statsPayload?.lanzamientosRecibidos) : totalLanzamientos,
+				goles: isPortero ? asNumber(statsPayload?.GolesRecibidos, statsPayload?.golesRecibidos) : totalGoles,
+				paradas: isPortero ? asNumber(statsPayload?.Paradas, statsPayload?.paradas) : totalParadas,
+				eficaciaParadas: isPortero ? asNumber(statsPayload?.PctParadas, statsPayload?.pctParadas) : eficaciaParadas,
 				postes: totalPostes,
 				fuera: totalFuera,
-				eficaciaParadas,
+				sanciones: isPortero
+					? asNumber(statsPayload?.SancionesAmarillas, statsPayload?.sancionesAmarillas) + asNumber(statsPayload?.Sanciones2Mins, statsPayload?.sanciones2Mins)
+					: totalSanciones,
+				valoracion: isPortero
+					? asNumber(statsPayload?.ValoracionGlobal, statsPayload?.valoracionGlobal)
+					: (totalValoracionPartidos !== 0 ? Number(totalValoracionPartidos.toFixed(1)) : Number(statsPayload?.valoracionGlobal ?? statsPayload?.porcentajeGol ?? 0)),
 			},
-			zonas: isPortero ? [] : zoneRows,
+			zonas: isPortero ? porteroZonas : zoneRows,
+			golesRecibidos: golesRecibidosExpandidos,
+			partidosJugados: Array.isArray(playerMatchesData)
+				? playerMatchesData.map((m: any) => {
+					const localId = Number(m.idEquipoLocal ?? m.IdEquipoLocal ?? 0);
+					const visitanteId = Number(m.idEquipoVisitante ?? m.IdEquipoVisitante ?? 0);
+					const localTeam = playerTeamMap.get(localId);
+					const visitanteTeam = playerTeamMap.get(visitanteId);
+					return {
+						id: m.idPartido?.toString() ?? '0',
+						jornada: m.jornada ?? 0,
+						fecha: m.fechaPartido ?? m.fecha ?? '',
+						nombreLocal: localTeam?.name ?? m.nombreLocal ?? 'Local',
+						logoLocal: localTeam?.logo ?? m.logoLocal ?? 'https://placehold.co/45x45',
+						nombreVisitante: visitanteTeam?.name ?? m.nombreVisitante ?? 'Visitante',
+						logoVisitante: visitanteTeam?.logo ?? m.logoVisitante ?? 'https://placehold.co/45x45',
+						resultado: `${m.golesLocal ?? 0} - ${m.golesVisitante ?? 0}`,
+						golesLocal: m.golesLocal ?? 0,
+						golesRival: m.golesVisitante ?? 0,
+					};
+				})
+				: [],
 		};
 	} catch (err) {
 		console.warn('getPlayer failed', err);
@@ -404,16 +492,30 @@ export async function addEvent(matchId: string, event: CreateMatchEventPayload):
 			headers: headers(),
 			body: JSON.stringify(event),
 		});
-		if (!res.ok) throw new Error(`Status ${res.status}`);
+		//if (!res.ok) throw new Error(`Status ${res.status}`);
+		if (!res.ok) {
+			const errorText = await res.text();
+			console.error("🚨 ERROR REAL DEL BACKEND:", errorText);
+			throw new Error(`Status ${res.status}`);
+		}
 		const data = await res.json();
-		const savedEvent = {
+		const savedEvent: MatchEvent = {
 			...event,
-			id: data?.id ?? data?.id_evento ?? data?.IdEvento ?? `${matchId}-${Date.now()}`,
+			id: (data?.id ?? data?.id_evento ?? data?.IdEvento ?? `${matchId}-${Date.now()}`).toString(),
 			minute: data?.minute ?? event.minute,
 			type: data?.type ?? event.type,
 			playerId: data?.playerId ?? event.playerId,
 			playerName: data?.playerName ?? event.playerName,
 			playerNumber: data?.playerNumber ?? event.playerNumber,
+			second: data?.second ?? data?.segundo ?? event.second,
+			tipoLanzamiento: data?.tipoLanzamiento ?? event.tipoLanzamiento,
+			resultadoLanzamiento: data?.resultadoLanzamiento ?? event.resultadoLanzamiento,
+			idSituacion: data?.idSituacion ?? data?.id_situacion ?? event.idSituacion,
+			idZona: data?.idZona ?? data?.id_zona ?? event.idZona,
+			idEquipo: data?.idEquipo ?? data?.id_equipo ?? event.idEquipo,
+			marcadorPropio: data?.marcadorPropio ?? data?.marcador_propio ?? event.marcadorPropio,
+			marcadorRival: data?.marcadorRival ?? data?.marcador_rival ?? event.marcadorRival,
+			descripcion: data?.descripcion ?? event.descripcion,
 		};
 		await writeCachedMatchEvent(matchId, savedEvent);
 		return savedEvent;
@@ -434,14 +536,23 @@ export async function updateEvent(matchId: string, eventId: string, event: Updat
 		});
 		if (!res.ok) throw new Error(`Status ${res.status}`);
 		const data = await res.json();
-		const updatedEvent = {
+		const updatedEvent: MatchEvent = {
 			...event,
-			id: data?.id ?? eventId,
+			id: (data?.id ?? eventId).toString(),
 			minute: data?.minute ?? event.minute,
 			type: data?.type ?? event.type,
 			playerId: data?.playerId ?? event.playerId,
 			playerName: data?.playerName ?? event.playerName,
 			playerNumber: data?.playerNumber ?? event.playerNumber,
+			second: data?.second ?? data?.segundo ?? event.second,
+			tipoLanzamiento: data?.tipoLanzamiento ?? event.tipoLanzamiento,
+			resultadoLanzamiento: data?.resultadoLanzamiento ?? event.resultadoLanzamiento,
+			idSituacion: data?.idSituacion ?? data?.id_situacion ?? event.idSituacion,
+			idZona: data?.idZona ?? data?.id_zona ?? event.idZona,
+			idEquipo: data?.idEquipo ?? data?.id_equipo ?? event.idEquipo,
+			marcadorPropio: data?.marcadorPropio ?? data?.marcador_propio ?? event.marcadorPropio,
+			marcadorRival: data?.marcadorRival ?? data?.marcador_rival ?? event.marcadorRival,
+			descripcion: data?.descripcion ?? event.descripcion,
 		};
 		await writeCachedMatchEvent(matchId, updatedEvent);
 		return updatedEvent;
@@ -625,20 +736,22 @@ export async function deleteEvent(matchId: string, eventId: string): Promise<boo
 	try {
 		const url = `${API_BASE}/api/partidos/${matchId}/eventos/${eventId}`;
 		console.log(`Deleting event at: ${url}`);
+		console.log("Headers enviados:", headers());
 		const res = await fetch(url, {
 			method: 'DELETE',
 			headers: headers(),
 		});
 		if (!res.ok) throw new Error(`Status ${res.status}`);
-		
+
 		// Remove from cache
 		const cached = await readCachedMatchEvents(matchId);
 		const remaining = cached.filter((item: any) => String(item?.id) !== String(eventId));
 		await AsyncStorage.setItem(`${MATCH_EVENTS_CACHE_PREFIX}${matchId}`, JSON.stringify(remaining));
-		
+
 		return true;
 	} catch (err) {
 		console.warn('deleteEvent failed', err);
+		console.log("Intentando borrar evento con ID:", eventId, "y tipo:", typeof eventId);
 		return false;
 	}
 }
@@ -651,11 +764,22 @@ export async function deleteMatch(matchId: string): Promise<boolean> {
 			method: 'DELETE',
 			headers: headers(),
 		});
-		if (!res.ok) throw new Error(`Status ${res.status}`);
-		
+
+		// Si el partido ya no existe (404), para nosotros es un éxito
+		if (res.status === 404) {
+			console.log("El partido ya no existía en el servidor.");
+			return true;
+		}
+
+		if (!res.ok) {
+			const errorText = await res.text();
+			console.error("!!!!!!!!!!!!!!!!!!!!!!! ERROR REAL AL BORRAR PARTIDO:", errorText);
+			throw new Error(`Status ${res.status}`);
+		}
+
 		// Clear events cache for this match
 		await AsyncStorage.removeItem(`${MATCH_EVENTS_CACHE_PREFIX}${matchId}`);
-		
+
 		return true;
 	} catch (err) {
 		console.warn('deleteMatch failed', err);
@@ -663,6 +787,22 @@ export async function deleteMatch(matchId: string): Promise<boolean> {
 	}
 }
 
+
+//obteber partidos de un jugador por su id
+export async function getMatchesByPlayer(playerId: number) {
+	try {
+		const response = await fetch(`${API_BASE}/api/jugadores/${playerId}/partidos`, {
+			method: 'GET',
+			headers: headers(), // Asegúrate de que headers() sea tu función de cabeceras
+		});
+
+		if (!response.ok) throw new Error('Error al obtener partidos del jugador');
+		return await response.json();
+	} catch (error) {
+		console.error("Error en getMatchesByPlayer:", error);
+		return [];
+	}
+}
 // Exports utility so app can configure base url and auth token at runtime.
 export default {
 	setApiBase,
@@ -678,4 +818,5 @@ export default {
 	addMatch,
 	deleteMatch,
 	login,
+	getMatchesByPlayer,
 };
