@@ -53,7 +53,7 @@ export type TimelineEvent = {
 type AddEventModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSave: (event: TimelineEvent) => void;
+  onSave: (event: TimelineEvent) => Promise<boolean>;
   eventToEdit?: TimelineEvent | null;
 };
 
@@ -194,6 +194,7 @@ export default function AddEventModal({
   const [idZona,         setIdZona]         = useState<number | null>(null);
   const [idSituacion,    setIdSituacion]    = useState<number | null>(null);
   const [descripcion,    setDescripcion]    = useState('');
+  const [isSaving,       setIsSaving]       = useState(false);
 
   const [players,        setPlayers]        = useState<Player[]>(mockPlayers);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
@@ -262,27 +263,34 @@ export default function AddEventModal({
   };
 
   //  Guardar 
-  const handleSave = () => {
-    if (!minute || !tipoEvento || !selectedId) return;
+  const handleSave = async () => {
+    if (isSaving || !minute || !tipoEvento || !selectedId) return;
     const player = players.find((p) => p.id === selectedId);
     if (!player) return;
 
-    onSave({
-      id:                    eventToEdit?.id ?? Date.now().toString(),
-      minute:                Number(minute),
-      second:                second ? Number(second) : undefined,
-      type:                  tipoEvento as TipoEvento,
-      tipoLanzamiento:       tipoLanz    || undefined,
-      resultadoLanzamiento:  resultado   || undefined,
-      playerId:              Number(player.id),
-      playerName:            player.nombre,
-      playerNumber:          player.dorsal ?? 0,
-      idSituacion:           idSituacion  ?? undefined,
-      idZona:                idZona       ?? undefined,
+    setIsSaving(true);
+    try {
+      const result = await onSave({
+        id:                    eventToEdit?.id ?? Date.now().toString(),
+        minute:                Number(minute),
+        second:                second ? Number(second) : undefined,
+        type:                  tipoEvento as TipoEvento,
+        tipoLanzamiento:       tipoLanz    || undefined,
+        resultadoLanzamiento:  resultado   || undefined,
+        playerId:              Number(player.id),
+        playerName:            player.nombre,
+        playerNumber:          player.dorsal ?? 0,
+        idSituacion:           idSituacion  ?? undefined,
+        idZona:                idZona       ?? undefined,
 
-      descripcion:           descripcion    || undefined,
-    });
-    onClose();
+        descripcion:           descripcion    || undefined,
+      });
+      if (result) {
+        onClose();
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
 
@@ -554,11 +562,11 @@ export default function AddEventModal({
         {/* Botones */}
         <View style={styles.footerButtons}>
           <TouchableOpacity
-            style={[styles.saveButton, { opacity: minute && tipoEvento && selectedId ? 1 : 0.5 }]}
+            style={[styles.saveButton, { opacity: minute && tipoEvento && selectedId && !isSaving ? 1 : 0.5 }]}
             onPress={handleSave}
-            disabled={!minute || !tipoEvento || !selectedId}
+            disabled={!minute || !tipoEvento || !selectedId || isSaving}
           >
-            <Text style={styles.saveText}>{eventToEdit ? 'Actualizar' : 'Guardar'}</Text>
+            <Text style={styles.saveText}>{isSaving ? 'Guardando...' : eventToEdit ? 'Actualizar' : 'Guardar'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.cancelButton, { backgroundColor: theme.background, borderColor: theme.border }]}

@@ -114,6 +114,25 @@ function headers(extra: Record<string, string> = {}) {
 	return h;
 }
 
+function normalizeImageUri(uri?: string | null): string | undefined {
+	if (!uri) return undefined;
+	const trimmed = uri.trim();
+	if (!trimmed) return undefined;
+	if (/^\/\//.test(trimmed)) return `https:${trimmed}`;
+	if (/^https?:\/\//i.test(trimmed) || /^data:/i.test(trimmed)) {
+		try {
+			return encodeURI(trimmed);
+		} catch {
+			return trimmed;
+		}
+	}
+	try {
+		return encodeURI(trimmed);
+	} catch {
+		return trimmed;
+	}
+}
+
 function unwrapListResponse(data: any): any[] {
 	if (Array.isArray(data)) return data;
 	if (Array.isArray(data?.value)) return data.value;
@@ -203,7 +222,7 @@ export async function getTeams(): Promise<Team[]> {
 		return rows.map((t: any) => ({
 			id: t.idEquipo?.toString(),
 			nombre: t.nombreEquipo,
-			logo: t.imagenLogo || 'https://via.placeholder.com/60',
+			logo: normalizeImageUri(t.imagenLogo) || 'https://via.placeholder.com/60',
 			ciudad: t.ciudad,
 			idPabellon: t.idPabellon,
 		}));
@@ -259,8 +278,8 @@ export async function getMatches(): Promise<any[]> {
 				rival_nombre: rivalTeam?.name || p.nombreEquipoVisitante || `Equipo ${rivalId || ''}`,
 				nombreEquipoLocal: localTeam?.name || p.nombreEquipoLocal || `Equipo ${localId || ''}`,
 				nombreEquipoVisitante: rivalTeam?.name || p.nombreEquipoVisitante || `Equipo ${rivalId || ''}`,
-				local_logo: localTeam?.logo || p.local_logo || p.imagenLogoLocal || 'https://via.placeholder.com/50',
-				rival_logo: rivalTeam?.logo || p.rival_logo || p.imagenLogoVisitante || 'https://via.placeholder.com/50',
+				local_logo: normalizeImageUri(localTeam?.logo) || normalizeImageUri(p.local_logo) || normalizeImageUri(p.imagenLogoLocal) || 'https://via.placeholder.com/50',
+				rival_logo: normalizeImageUri(rivalTeam?.logo) || normalizeImageUri(p.rival_logo) || normalizeImageUri(p.imagenLogoVisitante) || 'https://via.placeholder.com/50',
 				jornada: p.jornada,
 				fecha: p.fecha,
 				hora: p.hora,

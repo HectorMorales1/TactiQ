@@ -54,10 +54,10 @@ export default function MatchDetailScreen() {
   };
 
   //  Guardar evento (nuevo o editado) 
-  const handleSaveNewEvent = async (newEvent: TimelineEvent) => {
+  const handleSaveNewEvent = async (newEvent: TimelineEvent): Promise<boolean> => {
     if (!id) {
       Alert.alert('Error', 'No se encontró el partido para guardar el evento.');
-      return;
+      return false;
     }
 
 
@@ -88,7 +88,7 @@ export default function MatchDetailScreen() {
         Alert.alert('Error', isEditing
           ? 'No se pudo editar el evento en la API.'
           : 'No se pudo guardar el evento en la API.');
-        return;
+        return false;
       }
 
       // Reconstruir el evento con todos los campos (API puede devolver más datos)
@@ -116,14 +116,15 @@ export default function MatchDetailScreen() {
           : [eventFromApi, ...prev]
       );
       setEventToEdit(null);
-      setIsAddModalVisible(false);
 
       // Refrescar el partido para actualizar el marcador
       const updatedMatch = await db.getMatch(id as string);
       setMatch(updatedMatch || fallbackMatch || null);
+      return true;
     } catch (error) {
       console.warn('Error saving event', error);
       Alert.alert('Error', 'Ocurrió un error al guardar el evento.');
+      return false;
     }
   };
 

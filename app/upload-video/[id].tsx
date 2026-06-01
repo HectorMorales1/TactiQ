@@ -90,7 +90,7 @@ export default function UploadVideoScreen() {
                     pathname: '/review-events/[id]',
                     params: {
                         id: id as string,
-                        eventosIA: JSON.stringify(resultData.eventos),
+                        eventosIA: encodeURIComponent(JSON.stringify(resultData.eventos)),
                     },
                 });
             } else {

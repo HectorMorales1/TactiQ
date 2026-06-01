@@ -197,6 +197,53 @@ export default function AddMatchScreen() {
 
   const isWeb = Platform.OS === 'web';
 
+  const normalizeLogoUri = (logo?: string) => {
+    if (!logo) return undefined;
+    const trimmed = logo.trim();
+    if (!trimmed) return undefined;
+    if (/^\/\//.test(trimmed)) return `https:${trimmed}`;
+    if (/^https?:\/\//i.test(trimmed) || /^data:/i.test(trimmed)) {
+      try {
+        return encodeURI(trimmed);
+      } catch {
+        return trimmed;
+      }
+    }
+    try {
+      return encodeURI(trimmed);
+    } catch {
+      return trimmed;
+    }
+  };
+
+  const TeamLogo = ({ uri, size }: { uri?: string; size: number }) => {
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+      setFailed(false);
+    }, [uri]);
+
+    const normalized = normalizeLogoUri(uri);
+    if (!normalized || failed) {
+      return (
+        <View style={[styles.placeholderLogo, { width: size, height: size, borderRadius: size / 2, borderColor: theme.border, backgroundColor: theme.background }]}> 
+          <Text style={{ color: theme.text }}>?</Text>
+        </View>
+      );
+    }
+
+    return (
+      <Image
+        source={{ uri: normalized }}
+        style={[styles.logoImg, { width: size, height: size }]}
+        onError={() => {
+          console.warn('Team logo failed to load:', normalized);
+          setFailed(true);
+        }}
+      />
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
 
@@ -205,7 +252,7 @@ export default function AddMatchScreen() {
         <TouchableOpacity style={styles.teamBox} onPress={() => openSelector('local')}>
           <Text style={[styles.teamTitle, { color: theme.textSecondary }]}>Local</Text>
           <View style={[styles.logoCircle, { borderColor: errors.sameTeam ? '#ff4d4d' : theme.border }]}>
-            {localTeam.logo ? <Image source={{ uri: localTeam.logo }} style={styles.logoImg} /> : <Text style={{ color: theme.text }}>?</Text>}
+            <TeamLogo uri={localTeam.logo} size={70} />
           </View>
           <Text style={[styles.teamLabel, { color: theme.text }]} numberOfLines={1}>{localTeam.nombre}</Text>
         </TouchableOpacity>
@@ -217,7 +264,7 @@ export default function AddMatchScreen() {
         <TouchableOpacity style={styles.teamBox} onPress={() => openSelector('rival')}>
           <Text style={[styles.teamTitle, { color: theme.textSecondary }]}>Visitante</Text>
           <View style={[styles.logoCircle, { borderColor: errors.rival || errors.sameTeam ? '#ff4d4d' : theme.border, borderWidth: errors.rival || errors.sameTeam ? 3 : 2 }]}>
-            {rivalTeam.logo ? <Image source={{ uri: rivalTeam.logo }} style={styles.logoImg} /> : <Text style={{ color: errors.rival ? '#ff4d4d' : theme.text }}>?</Text>}
+            <TeamLogo uri={rivalTeam.logo} size={70} />
           </View>
           <Text style={[styles.teamLabel, { color: errors.rival ? '#ff4d4d' : theme.text }]} numberOfLines={1}>{rivalTeam.nombre}</Text>
         </TouchableOpacity>
@@ -321,14 +368,12 @@ export default function AddMatchScreen() {
               data={filteredTeams}
               numColumns={3}
               keyExtractor={(item) => item.id}
+              style={styles.teamGrid}
+              contentContainerStyle={styles.teamGridContent}
+              showsVerticalScrollIndicator={true}
               renderItem={({ item }) => (
                 <TouchableOpacity style={styles.gridItem} onPress={() => selectTeam(item)}>
-                  {item.logo
-                    ? <Image source={{ uri: item.logo }} style={styles.gridLogo} />
-                    : <View style={[styles.placeholderLogo, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                        <Text style={{ color: theme.text }}>{item.nombre ? item.nombre.charAt(0) : '?'}</Text>
-                      </View>
-                  }
+                  <TeamLogo uri={item.logo} size={50} />
                   <Text style={[styles.gridText, { color: theme.text }]} numberOfLines={2}>{item.nombre || 'Sin nombre'}</Text>
                 </TouchableOpacity>
               )}
@@ -454,11 +499,13 @@ const styles = StyleSheet.create({
   saveBtn: { minHeight: 50, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 15 },
   saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', letterSpacing: 0.5 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, height: '70%' },
+  modalContent: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, minHeight: '70%', maxHeight: '90%', flex: 1 },
+  teamGrid: { flex: 1 },
+  teamGridContent: { paddingBottom: 20 },
+  gridItem: { width: '33%', alignItems: 'center', marginBottom: 20, padding: 5 },
   modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, borderRadius: 10, marginBottom: 20 },
   searchInput: { flex: 1, padding: 10, marginLeft: 10 },
-  gridItem: { flex: 1 / 3, alignItems: 'center', marginBottom: 20, padding: 5 },
   gridLogo: { width: 50, height: 50, resizeMode: 'contain', marginBottom: 5 },
   gridText: { fontSize: 11, textAlign: 'center' },
   closeBtn: { alignItems: 'center', padding: 15, marginTop: 10 },
