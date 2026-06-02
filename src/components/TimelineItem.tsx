@@ -8,7 +8,7 @@ type FontAwesomeIconName = React.ComponentProps<typeof FontAwesome>['name'];
 
 interface TimeLineData {
   event: TimelineEvent,
-  onEdit: (event: TimelineEvent) => void,
+  onEdit?: (event: TimelineEvent) => void,
   onDelete?: (event: TimelineEvent) => void
 }
 
@@ -137,9 +137,11 @@ export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) 
           </Pressable>
         )}
 
-        <TouchableOpacity onPress={() => onEdit(event)} style={styles.editButton}>
-          <FontAwesome name="pencil" size={20} color={theme.primary} />
-        </TouchableOpacity>
+        {onEdit && (
+          <TouchableOpacity onPress={() => onEdit(event)} style={styles.editButton}>
+            <FontAwesome name="pencil" size={20} color={theme.primary} />
+          </TouchableOpacity>
+        )}
       </View>
 
       <Modal visible={showConfirmDelete} transparent animationType="fade" onRequestClose={() => setShowConfirmDelete(false)}>

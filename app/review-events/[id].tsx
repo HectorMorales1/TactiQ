@@ -40,7 +40,14 @@ export default function MatchDetailScreen() {
   const { id, eventosIA } = useLocalSearchParams();
   const router = useRouter();
 
+  type PlayerLookup = {
+    id: string;
+    nombre: string;
+    dorsal?: number;
+  };
+
   const [events,           setEvents]           = useState<TimelineEvent[]>([]);
+  const [allPlayers,       setAllPlayers]       = useState<PlayerLookup[]>([]);
   const [isAddModalVisible,setIsAddModalVisible] = useState(false);
   const [eventToEdit,      setEventToEdit]       = useState<TimelineEvent | null>(null);
   const [match,            setMatch]             = useState<any | null>(null);
@@ -49,6 +56,27 @@ export default function MatchDetailScreen() {
 
   const fallbackMatch = mockMatches.find(m => m.id_partido === Number(id));
 
+  const normalizeName = (name: string) =>
+    name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const findPlayerMatch = (dorsal?: number, name?: string): PlayerLookup | undefined => {
+    if (!allPlayers?.length) return undefined;
+    if (dorsal != null) {
+      const byDorsal = allPlayers.find((p) => p.dorsal != null && Number(p.dorsal) === Number(dorsal));
+      if (byDorsal) return byDorsal;
+    }
+    if (!name) return undefined;
+    const searchName = normalizeName(name);
+    const exact = allPlayers.find((p) => normalizeName(p.nombre) === searchName);
+    if (exact) return exact;
+    return allPlayers.find((p) => normalizeName(p.nombre).includes(searchName) || searchName.includes(normalizeName(p.nombre)));
+  };
+
   // ── Parsear eventos de la IA
   const parseIAEvents = (iaEventsJson?: string | string[]): TimelineEvent[] => {
     if (!iaEventsJson) return [];
@@ -56,32 +84,55 @@ export default function MatchDetailScreen() {
       const raw = typeof iaEventsJson === 'string' ? decodeURIComponent(iaEventsJson) : iaEventsJson;
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (!Array.isArray(parsed)) return [];
-      
+
       return parsed.map((ev: any, idx: number) => {
-        const minute = ev.minuto ?? ev.minute ?? 0;
-        const second = ev.segundo ?? ev.second ?? 0;
-        const tipo = ev.tipo ?? ev.type ?? ev.tipo_evento ?? 'lanzamiento';
-        const dorsal = ev.dorsal ?? ev.playerNumber ?? undefined;
-        const zona = ev.zona ?? ev.idZona ?? undefined;
-        const situacion = ev.sit ?? ev.situacion ?? ev.idSituacion ?? undefined;
+        // Soportar distintos formatos: {minuto, segundo, tipo, ...}
+        // y el formato de la IA: { timestamp: "MM:SS", archivo: "..", analisis: { ... } }
+        let minute: number | string = ev.minuto ?? ev.minute ?? 0;
+        let second: number | string = ev.segundo ?? ev.second ?? 0;
+
+        const timeStr = ev.timestamp ?? ev.time ?? null;
+        if (timeStr && typeof timeStr === 'string') {
+          const parts = timeStr.split(':').map((p: string) => p.replace(/[^0-9]/g, ''));
+          if (parts.length >= 2) {
+            minute = Number(parts[0]);
+            second = Number(parts[1]);
+          }
+        }
+
+        const anal = ev.analisis ?? ev.analysis ?? null;
+
+        const tipoRaw = ev.tipo ?? ev.type ?? ev.tipo_evento ?? (anal && anal.hay_lanzamiento ? 'lanzamiento' : 'evento');
+        const dorsal = anal?.dorsal ?? ev.dorsal ?? ev.playerNumber ?? undefined;
+        const zona = anal?.zona ?? ev.zona ?? ev.idZona ?? undefined;
+        const situacion = anal?.situacion ?? ev.sit ?? ev.situacion ?? undefined;
+        const resultado = anal?.resultado ?? ev.resultado ?? ev.resultadoLanzamiento ?? undefined;
+
         const playerNum = dorsal != null ? Number(dorsal) : 0;
-        
+        const porteroNombre = anal?.portero_nombre ?? anal?.portero ?? ev.portero_nombre ?? undefined;
+        const matchedPlayer = findPlayerMatch(playerNum || undefined, porteroNombre || undefined);
+
+        // Intentar deducir tipo de lanzamiento desde la situacion (m9,m7,extremo,m6,contraataque)
+        const tipoLanzamiento = typeof situacion === 'string' && ['m9', 'm7', 'extremo', 'm6', 'contraataque'].includes(situacion)
+          ? (situacion as any)
+          : undefined;
+
         return {
           id: `ia_${minute}_${second}_${idx}`,
           minute: Number(minute),
           second: Number(second),
-          type: mapTipoEvento(tipo),
-          playerId: undefined,
-          playerName: playerNum ? `Dorsal ${playerNum}` : 'Evento IA',
-          playerNumber: playerNum,
-          tipoLanzamiento: undefined,
-          resultadoLanzamiento: undefined,
-          idSituacion: situacion ? Number(situacion) : undefined,
-          idZona: zona ? Number(zona) : undefined,
+          type: mapTipoEvento(tipoRaw),
+          playerId: matchedPlayer ? Number(matchedPlayer.id) : undefined,
+          playerName: matchedPlayer ? matchedPlayer.nombre : (porteroNombre ? `${porteroNombre}` : (playerNum ? `Dorsal ${playerNum}` : 'Evento IA')),
+          playerNumber: playerNum ?? 0,
+          tipoLanzamiento: tipoLanzamiento,
+          resultadoLanzamiento: resultado ?? undefined,
+          idSituacion: undefined,
+          idZona: zona != null ? Number(zona) : undefined,
           idEquipo: undefined,
           marcadorPropio: undefined,
           marcadorRival: undefined,
-          descripcion: `Detectado por IA: ${tipo}`,
+          descripcion: `Detectado por IA: ${tipoRaw}${resultado ? ' · ' + resultado : ''}${situacion ? ' · ' + situacion : ''}`,
         };
       });
     } catch (err) {
@@ -96,13 +147,14 @@ export default function MatchDetailScreen() {
       Alert.alert('Error', 'No se encontró el partido.');
       return;
     }
-    
-    const iaEvents = parseIAEvents(eventosIA);
-    if (iaEvents.length === 0) {
-      Alert.alert('Sin eventos', 'No hay eventos de IA para guardar.');
+    // Usar los eventos actualmente mostrados en la UI (incluye ediciones hechas por el usuario)
+    const iaEvents = events;
+    if (!iaEvents || iaEvents.length === 0) {
+      Alert.alert('Sin eventos', 'No hay eventos para guardar.');
       return;
     }
 
+    console.log('handleSaveAllIAEvents: iniciando guardado de eventos IA', iaEvents.length);
     setSavingIAEvents(true);
     try {
       let savedCount = 0;
@@ -112,8 +164,9 @@ export default function MatchDetailScreen() {
           second: evt.second ?? 0,
           type: evt.type,
           playerId: evt.playerId ?? undefined,
-          playerName: evt.playerName ?? (evt.playerNumber ? `Dorsal ${evt.playerNumber}` : undefined),
-          playerNumber: evt.playerNumber ?? undefined,
+          playerName: evt.playerName ?? (evt.playerNumber && evt.playerNumber > 0 ? `Dorsal ${evt.playerNumber}` : undefined),
+          // No enviar dorsal 0: usar undefined si no hay dorsal válido
+          playerNumber: evt.playerNumber && evt.playerNumber > 0 ? evt.playerNumber : undefined,
           tipoLanzamiento: evt.tipoLanzamiento ?? undefined,
           resultadoLanzamiento: evt.resultadoLanzamiento ?? undefined,
           idSituacion: evt.idSituacion ?? undefined,
@@ -123,36 +176,62 @@ export default function MatchDetailScreen() {
           marcadorRival: evt.marcadorRival ?? 0,
           descripcion: evt.descripcion ?? undefined,
         };
-        const saved = await db.addEvent(id as string, payload);
-        if (saved) savedCount++;
+        try {
+          const saved = await db.addEvent(id as string, payload);
+          if (saved) savedCount++;
+          // volver a la paguina principal del partido después de guardar el último evento
+          if (savedCount === iaEvents.length) {
+            router.replace(`/match/${id}`);
+          }
+          else console.warn('Evento no guardado por db.addEvent', payload);
+        } catch (e) {
+          console.warn('db.addEvent error for payload', payload, e);
+          
+          Alert.alert('Error', 'Ocurrió un error al guardar los eventos de IA.');
+          setSavingIAEvents(false);
+          return;
+          
+        }
       }
-      Alert.alert('Éxito', `${savedCount} eventos guardados en la BD.`);
-      // Recargar eventos desde la BD
-      const m = await db.getMatch(id as string);
-      if (m?.eventos?.length > 0) {
-        const mapped = m.eventos.map((ev: any, idx: number) => ({
-          id: (ev.idEvento ?? ev.id)?.toString() || `${m.id}-${idx}`,
-          minute: Number(ev.minuto ?? ev.minute ?? 0),
-          second: Number(ev.segundo ?? ev.second ?? 0) || undefined,
-          type: mapTipoEvento(ev.tipoEvento ?? ev.type ?? ev.tipo_evento ?? ''),
-          tipoLanzamiento: ev.tipoLanzamiento ?? ev.tipo_lanzamiento,
-          resultadoLanzamiento: ev.resultadoLanzamiento ?? ev.resultado_lanzamiento,
-          playerId: ev.playerId ?? ev.id_jugador,
-          playerName: ev.nombreJugador ?? ev.playerName ?? ev.nombre_jugador ?? 'Evento',
-          playerNumber: ev.playerNumber ?? ev.dorsal ?? 0,
-          idSituacion: ev.idSituacion ?? ev.id_situacion,
-          idZona: ev.idZona ?? ev.id_zona,
-          idEquipo: ev.idEquipo ?? ev.id_equipo,
-          marcadorPropio: ev.marcadorPropio ?? ev.marcador_propio,
-          marcadorRival: ev.marcadorRival ?? ev.marcador_rival,
-          descripcion: ev.descripcion,
-        }));
-        setEvents(mapped);
-      }
+
+      Alert.alert('Éxito', `${savedCount} eventos guardados en la BD.`,
+        [{ text: 'Ok', onPress: async () => {
+            // Refrescar y volver al detalle del partido
+            try {
+              const m = await db.getMatch(id as string);
+              if (m?.eventos?.length > 0) {
+                const mapped = m.eventos.map((ev: any, idx: number) => ({
+                  id: (ev.idEvento ?? ev.id)?.toString() || `${m.id}-${idx}`,
+                  minute: Number(ev.minuto ?? ev.minute ?? 0),
+                  second: Number(ev.segundo ?? ev.second ?? 0) || undefined,
+                  type: mapTipoEvento(ev.tipoEvento ?? ev.type ?? ev.tipo_evento ?? ''),
+                  tipoLanzamiento: ev.tipoLanzamiento ?? ev.tipo_lanzamiento,
+                  resultadoLanzamiento: ev.resultadoLanzamiento ?? ev.resultado_lanzamiento,
+                  playerId: ev.playerId ?? ev.id_jugador,
+                  playerName: ev.nombreJugador ?? ev.playerName ?? ev.nombre_jugador ?? 'Evento',
+                  playerNumber: ev.playerNumber ?? ev.dorsal ?? 0,
+                  idSituacion: ev.idSituacion ?? ev.id_situacion,
+                  idZona: ev.idZona ?? ev.id_zona,
+                  idEquipo: ev.idEquipo ?? ev.id_equipo,
+                  marcadorPropio: ev.marcadorPropio ?? ev.marcador_propio,
+                  marcadorRival: ev.marcadorRival ?? ev.marcador_rival,
+                  descripcion: ev.descripcion,
+                }));
+                setEvents(mapped);
+              }
+            } catch (err) {
+              console.warn('Error recargando partido tras guardar IA', err);
+            } finally {
+              setSavingIAEvents(false);
+              router.replace(`/match/${id}`);
+            }
+          }
+        }]
+      );
+
     } catch (err) {
       console.warn('Error saving IA events:', err);
       Alert.alert('Error', 'No se pudieron guardar los eventos de IA.');
-    } finally {
       setSavingIAEvents(false);
     }
   };
@@ -170,7 +249,7 @@ export default function MatchDetailScreen() {
     setIsAddModalVisible(true);
   };
 
-  // ── Guardar evento (nuevo o editado) 
+  //  Guardar evento (nuevo o editado) 
   const handleSaveNewEvent = async (newEvent: TimelineEvent): Promise<boolean> => {
     if (!id) {
       Alert.alert('Error', 'No se encontró el partido para guardar el evento.');
@@ -197,9 +276,17 @@ export default function MatchDetailScreen() {
 
     try {
       const isEditing = !!eventToEdit;
-      const saved = isEditing
-        ? await db.updateEvent(id as string, newEvent.id, payload)
-        : await db.addEvent(id as string, payload);
+      const isLocalIA = !!eventosIA;
+      let saved: any = null;
+
+      if (isLocalIA) {
+        // Guardar localmente mientras confirmamos los eventos IA
+        saved = { ...payload, id: newEvent.id };
+      } else {
+        saved = isEditing
+          ? await db.updateEvent(id as string, newEvent.id, payload)
+          : await db.addEvent(id as string, payload);
+      }
       
       if (!saved) {
         Alert.alert('Error', isEditing
@@ -274,6 +361,17 @@ export default function MatchDetailScreen() {
 
         // Priorizar eventos de IA si vienen en los parámetros
         if (eventosIA) {
+          try {
+            const players = await db.getPlayers();
+            const parsedPlayers = (players || []).map((p: any) => ({
+              id: (p.id ?? p.id_jugador)?.toString(),
+              nombre: p.nombre ?? p.nombre_jugador ?? '',
+              dorsal: p.dorsal ?? undefined,
+            }));
+            setAllPlayers(parsedPlayers);
+          } catch (err) {
+            console.warn('Error cargando jugadores para IA:', err);
+          }
           const iaEvents = parseIAEvents(eventosIA);
           if (iaEvents.length > 0) {
             setEvents(iaEvents);
@@ -315,7 +413,7 @@ export default function MatchDetailScreen() {
     return () => { mounted = false; };
   }, [id, eventosIA]);
 
-  // ── Render ──────
+  //  Render 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
 
@@ -361,24 +459,35 @@ export default function MatchDetailScreen() {
 
       {/* BOTONERA */}
       <View style={styles.actionButtons}>
-        <TouchableOpacity style={styles.aiButton} onPress={handleUploadVideo}>
-          <FontAwesome name="video-camera" size={20} color="#FFF" style={{ marginRight: 10 }} />
-          <Text style={styles.aiButtonText}>Cargar vídeo (IA)</Text>
-        </TouchableOpacity>
-        {eventosIA && (
-          <TouchableOpacity 
-            style={[styles.aiButton, { backgroundColor: '#4CAF50', opacity: savingIAEvents ? 0.5 : 1 }]}
-            onPress={handleSaveAllIAEvents}
-            disabled={savingIAEvents}
-          >
-            <FontAwesome name={savingIAEvents ? 'spinner' : 'floppy-o'} size={20} color="#FFF" style={{ marginRight: 10 }} />
-            <Text style={styles.aiButtonText}>{savingIAEvents ? 'Guardando...' : 'Guardar IA'}</Text>
-          </TouchableOpacity>
+        {!eventosIA && (
+          <>
+            <TouchableOpacity style={styles.aiButton} onPress={handleUploadVideo}>
+              <FontAwesome name="video-camera" size={20} color="#FFF" style={{ marginRight: 10 }} />
+              <Text style={styles.aiButtonText}>Cargar vídeo (IA)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={handleAddEvent}>
+              <FontAwesome name="pencil" size={20} color="#FFF" style={{ marginRight: 10 }} />
+              <Text style={styles.addButtonText}>Añadir manual</Text>
+            </TouchableOpacity>
+          </>
         )}
-        <TouchableOpacity style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={handleAddEvent}>
-          <FontAwesome name="pencil" size={20} color="#FFF" style={{ marginRight: 10 }} />
-          <Text style={styles.addButtonText}>Añadir manual</Text>
-        </TouchableOpacity>
+
+        {eventosIA && (
+          // Cuando los eventos vienen de la IA, mostrar sólo Cancelar y Confirmar
+          <>
+            <TouchableOpacity style={[styles.addButton, { backgroundColor: '#6c757d', marginRight: 10 }]} onPress={() => router.back()}>
+              <Text style={styles.addButtonText}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.aiButton, { backgroundColor: '#28a745', opacity: savingIAEvents ? 0.6 : 1 }]}
+              onPress={handleSaveAllIAEvents}
+              disabled={savingIAEvents}
+            >
+              <FontAwesome name={savingIAEvents ? 'spinner' : 'check'} size={20} color="#FFF" style={{ marginRight: 10 }} />
+              <Text style={styles.aiButtonText}>{savingIAEvents ? 'Confirmando...' : 'Confirmar'}</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       {/* LÍNEA DE TIEMPO */}
@@ -388,7 +497,11 @@ export default function MatchDetailScreen() {
           data={events}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <TimelineItem event={item} onEdit={handleEditEvent} onDelete={handleDeleteEvent} />
+            <TimelineItem
+              event={item}
+              onEdit={handleEditEvent} // permitir edición incluso para eventos IA
+              onDelete={!eventosIA ? handleDeleteEvent : undefined} // borrar solo si no vienen de IA
+            />
           )}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={

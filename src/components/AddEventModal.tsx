@@ -197,6 +197,7 @@ export default function AddEventModal({
   const [isSaving,       setIsSaving]       = useState(false);
 
   const [players,        setPlayers]        = useState<Player[]>(mockPlayers);
+  const [customPlayer,   setCustomPlayer]   = useState<Player | null>(null);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
 
   // Reset al abrir 
@@ -208,22 +209,18 @@ export default function AddEventModal({
     (async () => {
       setLoadingPlayers(true);
       try {
-        const remote = await db.getPlayers();
+        const remotePlayers = await db.getPlayers();
         if (!mounted) return;
-        if (remote?.length > 0) {
-          const remote = await db.getPlayers();
-          console.log("Estructura del primer jugador:", remote[0]);
-          setPlayers(
-            remote.map((p: any) => ({
+        const mappedPlayers = remotePlayers?.length > 0
+          ? remotePlayers.map((p: any) => ({
               id:        (p.id ?? p.id_jugador)?.toString(),
               nombre:    p.nombre ?? p.nombre_jugador,
               dorsal:    p.dorsal,
-              esPortero: !!p.esPortero || Number(p.idPosicion) === 1|| String(p.categoria).toLowerCase() === 'portero',
+              esPortero: !!p.esPortero || Number(p.idPosicion) === 1 || String(p.categoria).toLowerCase() === 'portero',
             }))
-          );
-        } else {
-          setPlayers(mockPlayers);
-        }
+          : mockPlayers;
+
+        setPlayers(mappedPlayers);
       } catch {
         if (mounted) setPlayers(mockPlayers);
       } finally {
@@ -235,6 +232,7 @@ export default function AddEventModal({
       setMinute(''); setSecond(''); setTipoEvento(''); setTipoLanz('');
       setResultado(''); setSelectedId(''); setIdZona(null); setIdSituacion(null);
       setDescripcion('');
+      setCustomPlayer(null);
     }
     return () => { mounted = false; };
   }, [visible]);
@@ -251,7 +249,24 @@ export default function AddEventModal({
     setIdSituacion(eventToEdit.idSituacion ?? null);
 
     setDescripcion(eventToEdit.descripcion ?? '');
-    setSelectedId(eventToEdit.playerId?.toString() ?? '');
+    const existingPlayerId = eventToEdit.playerId?.toString();
+    if (existingPlayerId) {
+      setSelectedId(existingPlayerId);
+      setCustomPlayer(null);
+    } else if (eventToEdit.playerName) {
+      const syntheticId = `ia-${eventToEdit.id}`;
+      setSelectedId(syntheticId);
+      setCustomPlayer({
+        id: syntheticId,
+        nombre: eventToEdit.playerName,
+        dorsal: eventToEdit.playerNumber ?? 0,
+        esPortero: eventToEdit.type === 'lanzamiento_recibido',
+      });
+    } else {
+      setSelectedId('');
+      setCustomPlayer(null);
+    }
+
     setStep('contexto');
   }, [visible, eventToEdit]);
 
@@ -264,22 +279,30 @@ export default function AddEventModal({
 
   //  Guardar 
   const handleSave = async () => {
-    if (isSaving || !minute || !tipoEvento || !selectedId) return;
-    const player = players.find((p) => p.id === selectedId);
-    if (!player) return;
+    if (isSaving || !minute || !tipoEvento) return;
+    const player = players.find((p) => p.id === selectedId) ?? (customPlayer && customPlayer.id === selectedId ? customPlayer : undefined);
+    if (!player && !eventToEdit) return;
+
+    const finalPlayer = player ?? {
+      id: selectedId || eventToEdit?.playerId?.toString() || Date.now().toString(),
+      nombre: eventToEdit?.playerName ?? 'Evento IA',
+      dorsal: eventToEdit?.playerNumber ?? 0,
+      esPortero: eventToEdit?.type === 'lanzamiento_recibido',
+    };
 
     setIsSaving(true);
     try {
-      const result = await onSave({
+      const numericPlayerId = Number(finalPlayer.id);
+    const result = await onSave({
         id:                    eventToEdit?.id ?? Date.now().toString(),
         minute:                Number(minute),
         second:                second ? Number(second) : undefined,
         type:                  tipoEvento as TipoEvento,
         tipoLanzamiento:       tipoLanz    || undefined,
         resultadoLanzamiento:  resultado   || undefined,
-        playerId:              Number(player.id),
-        playerName:            player.nombre,
-        playerNumber:          player.dorsal ?? 0,
+        playerId:              Number.isInteger(numericPlayerId) ? numericPlayerId : undefined,
+        playerName:            finalPlayer.nombre,
+        playerNumber:          finalPlayer.dorsal ?? 0,
         idSituacion:           idSituacion  ?? undefined,
         idZona:                idZona       ?? undefined,
 
@@ -446,9 +469,10 @@ export default function AddEventModal({
     const accentColor = theme.primary;
     // Mostrar porteros solo para lanzamiento_recibido, jugadores de campo para el resto
     const esPortero = tipoEvento === 'lanzamiento_recibido';
-    const lista = esPortero
+    const baseList = esPortero
       ? players.filter((p: any) => p.esPortero)
       : players.filter((p: any) => !p.esPortero);
+    const lista = customPlayer ? [customPlayer, ...baseList] : baseList;
 
     return (
       <View style={{ flex: 1 }}>
