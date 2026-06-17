@@ -50,6 +50,19 @@ export type MatchEvent = {
 	marcadorPropio?: number;
 	marcadorRival?: number;
 	descripcion?: string;
+	// Propiedades alternativas de la API (snake_case)
+	idEvento?: string;
+	minuto?: number;
+	segundo?: number;
+	tipoEvento?: string;
+	idJugador?: number;
+	nombreJugador?: string;
+	dorsal?: number;
+	id_situacion?: number;
+	id_zona?: number;
+	id_equipo?: number;
+	marcador_propio?: number;
+	marcador_rival?: number;
 };
 
 export type CreateMatchEventPayload = Omit<MatchEvent, 'id'>;
@@ -406,14 +419,23 @@ export async function addEvent(matchId: string, event: CreateMatchEventPayload):
 		});
 		if (!res.ok) throw new Error(`Status ${res.status}`);
 		const data = await res.json();
-		const savedEvent = {
+		const savedEvent: MatchEvent = {
 			...event,
-			id: data?.id ?? data?.id_evento ?? data?.IdEvento ?? `${matchId}-${Date.now()}`,
+			id: (data?.id ?? data?.id_evento ?? data?.IdEvento ?? `${matchId}-${Date.now()}`).toString(),
 			minute: data?.minute ?? event.minute,
 			type: data?.type ?? event.type,
 			playerId: data?.playerId ?? event.playerId,
 			playerName: data?.playerName ?? event.playerName,
 			playerNumber: data?.playerNumber ?? event.playerNumber,
+			second: data?.second ?? data?.segundo ?? event.second,
+			tipoLanzamiento: data?.tipoLanzamiento ?? event.tipoLanzamiento,
+			resultadoLanzamiento: data?.resultadoLanzamiento ?? event.resultadoLanzamiento,
+			idSituacion: data?.idSituacion ?? data?.id_situacion ?? event.idSituacion,
+			idZona: data?.idZona ?? data?.id_zona ?? event.idZona,
+			idEquipo: data?.idEquipo ?? data?.id_equipo ?? event.idEquipo,
+			marcadorPropio: data?.marcadorPropio ?? data?.marcador_propio ?? event.marcadorPropio,
+			marcadorRival: data?.marcadorRival ?? data?.marcador_rival ?? event.marcadorRival,
+			descripcion: data?.descripcion ?? event.descripcion,
 		};
 		await writeCachedMatchEvent(matchId, savedEvent);
 		return savedEvent;
@@ -434,14 +456,23 @@ export async function updateEvent(matchId: string, eventId: string, event: Updat
 		});
 		if (!res.ok) throw new Error(`Status ${res.status}`);
 		const data = await res.json();
-		const updatedEvent = {
+		const updatedEvent: MatchEvent = {
 			...event,
-			id: data?.id ?? eventId,
+			id: (data?.id ?? eventId).toString(),
 			minute: data?.minute ?? event.minute,
 			type: data?.type ?? event.type,
 			playerId: data?.playerId ?? event.playerId,
 			playerName: data?.playerName ?? event.playerName,
 			playerNumber: data?.playerNumber ?? event.playerNumber,
+			second: data?.second ?? data?.segundo ?? event.second,
+			tipoLanzamiento: data?.tipoLanzamiento ?? event.tipoLanzamiento,
+			resultadoLanzamiento: data?.resultadoLanzamiento ?? event.resultadoLanzamiento,
+			idSituacion: data?.idSituacion ?? data?.id_situacion ?? event.idSituacion,
+			idZona: data?.idZona ?? data?.id_zona ?? event.idZona,
+			idEquipo: data?.idEquipo ?? data?.id_equipo ?? event.idEquipo,
+			marcadorPropio: data?.marcadorPropio ?? data?.marcador_propio ?? event.marcadorPropio,
+			marcadorRival: data?.marcadorRival ?? data?.marcador_rival ?? event.marcadorRival,
+			descripcion: data?.descripcion ?? event.descripcion,
 		};
 		await writeCachedMatchEvent(matchId, updatedEvent);
 		return updatedEvent;
