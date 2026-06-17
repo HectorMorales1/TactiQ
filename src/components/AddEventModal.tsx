@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+<<<<<<< HEAD
+=======
+  Alert,
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   Modal,
   ScrollView,
   StyleSheet,
@@ -12,7 +16,11 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import db from '../services/database';
 
+<<<<<<< HEAD
 // ─── Tipos según Eventos_Partido ──────────────────────────────────────────────
+=======
+// ─── Tipos según Eventos_Partido ────────
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
 export type TipoEvento =
   | 'lanzamiento'
@@ -52,7 +60,7 @@ export type TimelineEvent = {
 type AddEventModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSave: (event: TimelineEvent) => void;
+  onSave: (event: TimelineEvent) => Promise<boolean>;
   eventToEdit?: TimelineEvent | null;
 };
 
@@ -82,7 +90,11 @@ const mockPlayers: Player[] = [
   { id: '27', nombre: 'Daniel Sanjuán',         dorsal: 27, esPortero: false },
 ];
 
+<<<<<<< HEAD
 // ─── Categorías de eventos ────────────────────────────────────────────────────
+=======
+//  Categorias de evnetos u sus opciones
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
 const EVENT_CATEGORIES: {
   label: string;
@@ -108,16 +120,26 @@ const EVENT_CATEGORIES: {
     ],
   },
   {
+<<<<<<< HEAD
     label: 'Valoración +',
     icon: '✅',
+=======
+    label: 'Valoración positiva',
+    icon: '+',
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
     events: [
       { id: 'asistencia',   label: 'Asistencia',   color: '#28a745' },
       { id: 'recuperacion', label: 'Recuperación', color: '#20c997' },
     ],
   },
   {
+<<<<<<< HEAD
     label: 'Valoración –',
     icon: '❌',
+=======
+    label: 'Valoración negativa',
+    icon: '-',
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
     events: [
       { id: 'perdida',       label: 'Pérdida de balón', color: '#fd7e14' },
       { id: 'pasos',         label: 'Pasos',            color: '#e83e8c' },
@@ -151,7 +173,11 @@ const SITUACION_OPTIONS = [
   { id: 5, label: 'Balance defensivo'             },
 ];
 
+<<<<<<< HEAD
 // Zona portería: cuadrícula 3x3 — id_zona 1-9
+=======
+// hacemos el map pa la porteria con flechas 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 const ZONA_LABELS: Record<number, string>  = { 1:'↖', 2:'↑', 3:'↗', 4:'←', 5:'·', 6:'→', 7:'↙', 8:'↓', 9:'↘' };
 const ZONA_NAMES:  Record<number, string>  = {
   1:'Palo izq. arriba',  2:'Centro arriba',    3:'Palo der. arriba',
@@ -159,8 +185,11 @@ const ZONA_NAMES:  Record<number, string>  = {
   7:'Palo izq. abajo',   8:'Centro abajo',     9:'Palo der. abajo',
 };
 
+<<<<<<< HEAD
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+=======
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 function needsLanzamiento(tipo: TipoEvento | ''): boolean {
   return tipo === 'lanzamiento' || tipo === 'lanzamiento_recibido';
 }
@@ -173,7 +202,11 @@ function getEventMeta(tipo: TipoEvento | ''): { color: string; label: string } {
   return { color: '#0d6efd', label: tipo };
 }
 
+<<<<<<< HEAD
 // ─── Componente ───────────────────────────────────────────────────────────────
+=======
+//  Componente 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
 export default function AddEventModal({
   visible,
@@ -194,6 +227,7 @@ export default function AddEventModal({
   const [selectedId,     setSelectedId]     = useState('');
   const [idZona,         setIdZona]         = useState<number | null>(null);
   const [idSituacion,    setIdSituacion]    = useState<number | null>(null);
+<<<<<<< HEAD
   const [marcadorPropio, setMarcadorPropio] = useState('');
   const [marcadorRival,  setMarcadorRival]  = useState('');
   const [descripcion,    setDescripcion]    = useState('');
@@ -202,6 +236,16 @@ export default function AddEventModal({
   const [loadingPlayers, setLoadingPlayers] = useState(false);
 
   // ── Reset al abrir ─────────────────────────────────────────────────────────
+=======
+  const [descripcion,    setDescripcion]    = useState('');
+  const [isSaving,       setIsSaving]       = useState(false);
+
+  const [players,        setPlayers]        = useState<Player[]>(mockPlayers);
+  const [customPlayer,   setCustomPlayer]   = useState<Player | null>(null);
+  const [loadingPlayers, setLoadingPlayers] = useState(false);
+
+  // Reset al abrir 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   useEffect(() => {
     if (!visible) return;
     setStep('tipo');
@@ -210,6 +254,7 @@ export default function AddEventModal({
     (async () => {
       setLoadingPlayers(true);
       try {
+<<<<<<< HEAD
         const remote = await db.getPlayers();
         if (!mounted) return;
         if (remote?.length > 0) {
@@ -224,6 +269,20 @@ export default function AddEventModal({
         } else {
           setPlayers(mockPlayers);
         }
+=======
+        const remotePlayers = await db.getPlayers();
+        if (!mounted) return;
+        const mappedPlayers = remotePlayers?.length > 0
+          ? remotePlayers.map((p: any) => ({
+              id:        (p.id ?? p.id_jugador)?.toString(),
+              nombre:    p.nombre ?? p.nombre_jugador,
+              dorsal:    p.dorsal,
+              esPortero: !!p.esPortero || Number(p.idPosicion) === 1 || String(p.categoria).toLowerCase() === 'portero',
+            }))
+          : mockPlayers;
+
+        setPlayers(mappedPlayers);
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
       } catch {
         if (mounted) setPlayers(mockPlayers);
       } finally {
@@ -234,6 +293,7 @@ export default function AddEventModal({
     if (!eventToEdit) {
       setMinute(''); setSecond(''); setTipoEvento(''); setTipoLanz('');
       setResultado(''); setSelectedId(''); setIdZona(null); setIdSituacion(null);
+<<<<<<< HEAD
       setMarcadorPropio(''); setMarcadorRival(''); setDescripcion('');
     }
     return () => { mounted = false; };
@@ -257,10 +317,53 @@ export default function AddEventModal({
   }, [visible, eventToEdit]);
 
   // ── Navegación ─────────────────────────────────────────────────────────────
+=======
+      setDescripcion('');
+      setCustomPlayer(null);
+    }
+    return () => { mounted = false; };
+  }, [visible]);
+
+  // Rellenar si editamos 
+  useEffect(() => {
+    if (!visible || !eventToEdit) return;
+    setMinute(eventToEdit.minute.toString());
+    setSecond(eventToEdit.second?.toString() ?? '');
+    setTipoEvento(eventToEdit.type);
+    setTipoLanz((eventToEdit.tipoLanzamiento as TipoLanzamiento) ?? '');
+    setResultado((eventToEdit.resultadoLanzamiento as ResultadoLanzamiento) ?? '');
+    setIdZona(eventToEdit.idZona ?? null);
+    setIdSituacion(eventToEdit.idSituacion ?? null);
+
+    setDescripcion(eventToEdit.descripcion ?? '');
+    const existingPlayerId = eventToEdit.playerId?.toString();
+    if (existingPlayerId) {
+      setSelectedId(existingPlayerId);
+      setCustomPlayer(null);
+    } else if (eventToEdit.playerName) {
+      const syntheticId = `ia-${eventToEdit.id}`;
+      setSelectedId(syntheticId);
+      setCustomPlayer({
+        id: syntheticId,
+        nombre: eventToEdit.playerName,
+        dorsal: eventToEdit.playerNumber ?? 0,
+        esPortero: eventToEdit.type === 'lanzamiento_recibido',
+      });
+    } else {
+      setSelectedId('');
+      setCustomPlayer(null);
+    }
+
+    setStep('contexto');
+  }, [visible, eventToEdit]);
+
+  //  Navegación 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   const pickTipo = (tipo: TipoEvento) => {
     setTipoEvento(tipo);
     setSelectedId(''); // reset jugador al cambiar tipo
     setStep(needsLanzamiento(tipo) ? 'lanzamiento' : 'jugador');
+<<<<<<< HEAD
   };
 
   // ── Guardar ────────────────────────────────────────────────────────────────
@@ -289,6 +392,49 @@ export default function AddEventModal({
   };
 
   // ── Steps ──────────────────────────────────────────────────────────────────
+=======
+  };
+
+  //  Guardar 
+  const handleSave = async () => {
+    if (isSaving || !minute || !tipoEvento) return;
+    const player = players.find((p) => p.id === selectedId) ?? (customPlayer && customPlayer.id === selectedId ? customPlayer : undefined);
+    if (!player && !eventToEdit) return;
+
+    const finalPlayer = player ?? {
+      id: selectedId || eventToEdit?.playerId?.toString() || Date.now().toString(),
+      nombre: eventToEdit?.playerName ?? 'Evento IA',
+      dorsal: eventToEdit?.playerNumber ?? 0,
+      esPortero: eventToEdit?.type === 'lanzamiento_recibido',
+    };
+
+    setIsSaving(true);
+    try {
+      const numericPlayerId = Number(finalPlayer.id);
+    const result = await onSave({
+        id:                    eventToEdit?.id ?? Date.now().toString(),
+        minute:                Number(minute),
+        second:                second ? Number(second) : undefined,
+        type:                  tipoEvento as TipoEvento,
+        tipoLanzamiento:       tipoLanz    || undefined,
+        resultadoLanzamiento:  resultado   || undefined,
+        playerId:              Number.isInteger(numericPlayerId) ? numericPlayerId : undefined,
+        playerName:            finalPlayer.nombre,
+        playerNumber:          finalPlayer.dorsal ?? 0,
+        idSituacion:           idSituacion  ?? undefined,
+        idZona:                idZona       ?? undefined,
+
+        descripcion:           descripcion    || undefined,
+      });
+      if (result) {
+        onClose();
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
   const renderStepTipo = () => (
     <ScrollView showsVerticalScrollIndicator={false}>
@@ -383,7 +529,11 @@ export default function AddEventModal({
           })}
         </View>
 
+<<<<<<< HEAD
         {/* Cuadrícula portería solo para lanzamiento recibido */}
+=======
+        {/* cuadricula porteria solo para lanzamiento recibido */}
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
         {esRecibido && (
           <>
             <Text style={[styles.label, { color: theme.textSecondary, marginTop: 14 }]}>
@@ -415,16 +565,32 @@ export default function AddEventModal({
             </View>
             {idZona && (
               <Text style={[styles.zonaHint, { color: theme.textSecondary }]}>
+<<<<<<< HEAD
                 📍 {ZONA_NAMES[idZona]}
+=======
+                 {ZONA_NAMES[idZona]}
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
               </Text>
             )}
           </>
         )}
 
         <TouchableOpacity
+<<<<<<< HEAD
           style={[styles.nextBtn, { backgroundColor: accentColor, opacity: tipoLanz && resultado ? 1 : 0.4 }]}
           onPress={() => setStep('jugador')}
           disabled={!tipoLanz || !resultado}
+=======
+          style={[styles.nextBtn, { backgroundColor: accentColor, opacity: tipoLanz && resultado && minute ? 1 : 0.4 }]}
+          onPress={() => {
+            if (!minute) {
+              Alert.alert('Falta el minuto', 'Debes indicar el minuto del evento antes de continuar.');
+              return;
+            }
+            setStep('jugador');
+          }}
+          disabled={!tipoLanz || !resultado || !minute}
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
         >
           <Text style={styles.nextBtnText}>Siguiente →</Text>
         </TouchableOpacity>
@@ -433,11 +599,21 @@ export default function AddEventModal({
   };
 
   const renderStepJugador = () => {
+<<<<<<< HEAD
     const esPortero = tipoEvento === 'lanzamiento_recibido';
     const accentColor = esPortero ? '#6610f2' : theme.primary;
     const lista = esPortero
       ? players.filter((p) => p.esPortero)
       : players.filter((p) => !p.esPortero);
+=======
+    const accentColor = theme.primary;
+    // Mostrar porteros solo para lanzamiento_recibido, jugadores de campo para el resto
+    const esPortero = tipoEvento === 'lanzamiento_recibido';
+    const baseList = esPortero
+      ? players.filter((p: any) => p.esPortero)
+      : players.filter((p: any) => !p.esPortero);
+    const lista = customPlayer ? [customPlayer, ...baseList] : baseList;
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
     return (
       <View style={{ flex: 1 }}>
@@ -448,6 +624,7 @@ export default function AddEventModal({
           <Text style={{ color: theme.primary }}>← Volver</Text>
         </TouchableOpacity>
 
+<<<<<<< HEAD
         <Text style={[styles.stepTitle, { color: theme.text }]}>
           {esPortero ? '🧤 Selecciona portero *' : '👤 Selecciona jugador *'}
         </Text>
@@ -456,6 +633,10 @@ export default function AddEventModal({
             Solo porteros de Zaragoza
           </Text>
         )}
+=======
+
+        <Text style={[styles.stepTitle, { color: theme.text }]}>Selecciona jugador o portero *</Text>
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
         {loadingPlayers ? (
           <View style={styles.loadingContainer}>
@@ -544,6 +725,7 @@ export default function AddEventModal({
           })}
         </View>
 
+<<<<<<< HEAD
         {/* Marcador */}
         <Text style={[styles.label, { color: theme.textSecondary, marginTop: 12 }]}>
           Marcador en ese momento
@@ -570,6 +752,8 @@ export default function AddEventModal({
           </View>
         </View>
 
+=======
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
         {/* Descripción */}
         <Text style={[styles.label, { color: theme.textSecondary, marginTop: 12 }]}>Descripción (opcional)</Text>
         <TextInput
@@ -583,11 +767,19 @@ export default function AddEventModal({
         {/* Botones */}
         <View style={styles.footerButtons}>
           <TouchableOpacity
+<<<<<<< HEAD
             style={[styles.saveButton, { opacity: minute && tipoEvento && selectedId ? 1 : 0.5 }]}
             onPress={handleSave}
             disabled={!minute || !tipoEvento || !selectedId}
           >
             <Text style={styles.saveText}>{eventToEdit ? 'Actualizar' : 'Guardar'}</Text>
+=======
+            style={[styles.saveButton, { opacity: minute && tipoEvento && selectedId && !isSaving ? 1 : 0.5 }]}
+            onPress={handleSave}
+            disabled={!minute || !tipoEvento || !selectedId || isSaving}
+          >
+            <Text style={styles.saveText}>{isSaving ? 'Guardando...' : eventToEdit ? 'Actualizar' : 'Guardar'}</Text>
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.cancelButton, { backgroundColor: theme.background, borderColor: theme.border }]}
@@ -600,7 +792,11 @@ export default function AddEventModal({
     );
   };
 
+<<<<<<< HEAD
   // ── Stepper ────────────────────────────────────────────────────────────────
+=======
+  // Determinar pasos visibles según tipo de evento
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   const visibleSteps: Step[] = needsLanzamiento(tipoEvento)
     ? ['tipo', 'lanzamiento', 'jugador', 'contexto']
     : ['tipo', 'jugador', 'contexto'];
@@ -640,7 +836,10 @@ export default function AddEventModal({
             {stepLabels[step]}
           </Text>
 
+<<<<<<< HEAD
           {/* Contenido */}
+=======
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
           <View style={{ flex: 1 }}>
             {step === 'tipo'        && renderStepTipo()}
             {step === 'lanzamiento' && renderStepLanzamiento()}
@@ -653,7 +852,11 @@ export default function AddEventModal({
   );
 }
 
+<<<<<<< HEAD
 // ─── Estilos ──────────────────────────────────────────────────────────────────
+=======
+// estilos 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 
 const styles = StyleSheet.create({
   overlay: {

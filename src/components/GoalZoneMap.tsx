@@ -1,37 +1,87 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '../context/ThemeContext';
 
-export default function GoalZoneMap() {
+export interface GolRecibido {
+  idZona: number;
+}
+
+interface GoalZoneMapProps {
+  goles: GolRecibido[];
+}
+
+export default function GoalZoneMap({ goles }: GoalZoneMapProps) {
+  const { theme } = useTheme();
+
+  const conteoZonas: Record<number, number> = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0, 9:0 };
+  let maxGoles = 0;
+
+  goles.forEach(gol => {
+    if (gol.idZona >= 1 && gol.idZona <= 9) {
+      conteoZonas[gol.idZona]++;
+      if (conteoZonas[gol.idZona] > maxGoles) {
+        maxGoles = conteoZonas[gol.idZona];
+      }
+    }
+  });
+
+//calcular lo rojo:)
+  const getBackgroundColor = (zona: number) => {
+    const cantidad = conteoZonas[zona];
+    if (cantidad === 0) return theme.card; 
+
+    const opacidad = 0.2 + (0.8 * (cantidad / maxGoles)); 
+    return `rgba(220, 53, 69, ${opacidad})`; 
+  };
+
+  const filas = [
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9]
+  ];
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Zona portería (Mapa de calor)</Text>
-      <View style={styles.goalFrame}>
-        <View style={styles.row}>
-          <View style={styles.zone}><Text>1</Text></View>
-          <View style={styles.zone}><Text>2</Text></View>
-          <View style={styles.zone}><Text>3</Text></View>
-        </View>
-        <View style={styles.row}>
-          <View style={styles.zone}><Text>4</Text></View>
-          <View style={styles.zone}><Text>5</Text></View>
-          <View style={styles.zone}><Text>6</Text></View>
-        </View>
-        <View style={styles.row}>
-          <View style={styles.zone}><Text>7</Text></View>
-          <View style={[styles.zone, styles.hotZone]}><Text style={styles.hotText}>8</Text></View>
-          <View style={styles.zone}><Text>9</Text></View>
-        </View>
+      <Text style={[styles.titulo, { color: theme.text }]}>Mapa de goles recibidos</Text>
+      
+      <View style={[styles.porteriaGrid, { borderColor: theme.border }]}>
+        {filas.map((fila, i) => (
+          <View key={i} style={styles.fila}>
+            {fila.map(zona => (
+              <View 
+                key={zona} 
+                style={[
+                  styles.celda, 
+                  { 
+                    borderColor: theme.border,
+                    backgroundColor: getBackgroundColor(zona) 
+                  }
+                ]}
+              >
+                <Text style={[
+                  styles.numero, 
+                  { color: conteoZonas[zona] > 0 ? (conteoZonas[zona] === maxGoles ? '#fff' : theme.text) : theme.textSecondary }
+                ]}>
+                  {conteoZonas[zona] > 0 ? conteoZonas[zona] : '-'}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ))}
       </View>
+      <Text style={[styles.leyenda, { color: theme.textSecondary }]}>
+        Total encajados con zona registrada: {goles.length}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', marginVertical: 20 },
-  title: { fontSize: 16, fontWeight: 'bold', marginBottom: 10 },
-  goalFrame: { width: 200, height: 150, borderWidth: 4, borderColor: '#333', borderBottomWidth: 0 },
-  row: { flex: 1, flexDirection: 'row' },
-  zone: { flex: 1, borderWidth: 1, borderColor: '#CCC', justifyContent: 'center', alignItems: 'center' },
-  hotZone: { backgroundColor: 'rgba(255, 0, 0, 0.5)' },
-  hotText: { color: '#FFF', fontWeight: 'bold' }
+  container: { alignItems: 'center', marginVertical: 15 },
+  titulo: { fontSize: 16, fontWeight: 'bold', marginBottom: 10 },
+  porteriaGrid: { borderWidth: 3, borderRadius: 4, width: 200, overflow: 'hidden' },
+  fila: { flexDirection: 'row' },
+  celda: { flex: 1, height: 60, borderWidth: 0.5, justifyContent: 'center', alignItems: 'center' },
+  numero: { fontSize: 18, fontWeight: 'bold' },
+  leyenda: { marginTop: 8, fontSize: 12 }
 });

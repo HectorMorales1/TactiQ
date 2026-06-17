@@ -8,7 +8,7 @@ type FontAwesomeIconName = React.ComponentProps<typeof FontAwesome>['name'];
 
 interface TimeLineData {
   event: TimelineEvent,
-  onEdit: (event: TimelineEvent) => void,
+  onEdit?: (event: TimelineEvent) => void,
   onDelete?: (event: TimelineEvent) => void
 }
 
@@ -16,19 +16,75 @@ export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) 
   const { theme } = useTheme(); // Extraemos el tema actual
   const [showDelete, setShowDelete] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  
   const getEventStyle = (): { icon: FontAwesomeIconName; color: string; label: string } => {
-    switch (event.type) {
-      case 'gol':
-        return { icon: "soccer-ball-o", color: '#28a745', label: 'Gol' };
-      case 'amarilla':
-        return { icon: "square", color: '#ffc107', label: 'T. Amarilla' };
-      case 'roja':
-        return { icon: "square", color: '#dc3545', label: 'T. Roja' };
-      case '2min':
-        return { icon: "clock-o", color: '#17a2b8', label: 'Exclusión 2m' };
-      default:
-        return { icon: "circle", color: '#6c757d', label: 'Evento' };
+    const type = event.type?.toLowerCase().trim() || '';
+    
+    // Eventos de lanzamiento - usar resultadoLanzamiento para especificar
+    if (type === 'lanzamiento' || type === 'lanzamiento_recibido') {
+      const resultado = event.resultadoLanzamiento?.toLowerCase().trim();
+      if (resultado === 'gol') {
+        if (type === 'lanzamiento_recibido') {
+          return { icon: "soccer-ball-o", color: '#dc3545', label: 'Gol encontra' };
+        } else {
+          return { icon: "soccer-ball-o", color: '#28a745', label: 'Gol' }; 
+        }
+      }
+      if (resultado === 'parada') {
+        return { icon: "hand-stop-o", color: '#0066cc', label: 'Parada' };
+      }
+      if (resultado === 'poste') {
+        return { icon: "circle", color: '#999', label: 'Poste' };
+      }
+      if (resultado === 'fuera') {
+        return { icon: "arrow-up", color: '#666', label: 'Fuera' };
+      }
+      if (resultado === 'bloqueado') {
+        return { icon: "shield", color: '#f0ad4e', label: 'Bloqueado' };
+      }
+      return { icon: "arrow-right", color: '#6c757d', label: 'Lanzamiento' };
     }
+    
+    // Tarjetas
+    if (type === 'amarilla') {
+      return { icon: "square", color: '#ffc107', label: 'T. Amarilla' };
+    }
+    if (type === 'roja') {
+      return { icon: "square", color: '#dc3545', label: 'T. Roja' };
+    }
+    if (type === 'azul') {
+      return { icon: "square", color: '#0099ff', label: 'T. Azul' };
+    }
+    
+    // Exclusiones
+    if (type === 'exclusion_2min') {
+      return { icon: "clock-o", color: '#17a2b8', label: 'Exclusión 2m' };
+    }
+    
+    // Acciones positivas
+    if (type === 'asistencia') {
+      return { icon: "share-alt", color: '#28a745', label: 'Asistencia' };
+    }
+    if (type === 'recuperacion') {
+      return { icon: "arrow-up", color: '#17a2b8', label: 'Recuperación' };
+    }
+    
+    // Acciones negativas
+    if (type === 'perdida') {
+      return { icon: "times-circle", color: '#dc3545', label: 'Pérdida' };
+    }
+    if (type === 'pasos') {
+      return { icon: "exclamation-circle", color: '#ff6600', label: 'Pasos' };
+    }
+    if (type === 'dobles') {
+      return { icon: "exclamation-circle", color: '#ff6600', label: 'Dobles' };
+    }
+    if (type === 'falta_ataque') {
+      return { icon: "exclamation-circle", color: '#ff6600', label: 'Falta ataque' };
+    }
+    
+    // Fallback
+    return { icon: "circle", color: '#6c757d', label: 'Evento' };
   };
 
   const handleLongPress = () => {
@@ -81,9 +137,11 @@ export default function TimelineItem({ event, onEdit, onDelete }: TimeLineData) 
           </Pressable>
         )}
 
-        <TouchableOpacity onPress={() => onEdit(event)} style={styles.editButton}>
-          <FontAwesome name="pencil" size={20} color={theme.primary} />
-        </TouchableOpacity>
+        {onEdit && (
+          <TouchableOpacity onPress={() => onEdit(event)} style={styles.editButton}>
+            <FontAwesome name="pencil" size={20} color={theme.primary} />
+          </TouchableOpacity>
+        )}
       </View>
 
       <Modal visible={showConfirmDelete} transparent animationType="fade" onRequestClose={() => setShowConfirmDelete(false)}>

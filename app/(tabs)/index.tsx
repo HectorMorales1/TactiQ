@@ -14,26 +14,62 @@ export default function MatchListScreen() {
   const [matches, setMatches] = useState<any[]>([]);
   const [loadingMatches, setLoadingMatches] = useState(true);
 
+  const parseMatchDate = (fecha: any): Date | null => {
+    if (!fecha) return null;
+    if (fecha instanceof Date) return fecha;
+
+    const parsedIso = new Date(fecha);
+    if (!isNaN(parsedIso.getTime())) return parsedIso;
+
+    const parts = String(fecha).split('/');
+    if (parts.length === 3) {
+      const day = Number(parts[0]);
+      const month = Number(parts[1]) - 1;
+      const year = Number(parts[2]);
+      const parsed = new Date(year, month, day);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+
+    return null;
+  };
+
+  const formatMatchStatus = (fecha: any, localScore: any, rivalScore: any): 'played' | 'future' => {
+    const hasScore = localScore != null && rivalScore != null && (Number(localScore) !== 0 || Number(rivalScore) !== 0);
+    if (hasScore) return 'played';
+
+    const matchDate = parseMatchDate(fecha);
+    if (!matchDate) return 'future';
+    return matchDate < new Date() ? 'played' : 'future';
+  };
+
   const loadMatches = useCallback(async () => {
     setLoadingMatches(true);
     try {
       const matchesArray = await db.getMatches();
       console.log('Raw matches from API:', matchesArray);
 
-      const mappedMatches = matchesArray.map((p: any) => ({
-        id_partido: p.idPartido,
-        local_nombre: p.local_nombre || p.nombreEquipoLocal || 'Local',
-        rival_nombre: p.rival_nombre || p.nombreEquipoVisitante || 'Rival',
-        local_logo: p.local_logo || 'https://via.placeholder.com/50',
-        rival_logo: p.rival_logo || 'https://via.placeholder.com/50',
-        status: new Date(p.fecha) < new Date() ? 'played' : 'future',
-        fecha: p.fecha ? new Date(p.fecha) : null,
-        score_local: p.golesLocal,
-        score_rival: p.golesVisitante,
-      }));
+      const mappedMatches = matchesArray.map((p: any) => {
+        const scoreLocal = p.golesLocal ?? p.GolesLocal;
+        const scoreRival = p.golesVisitante ?? p.GolesVisitante;
+        return {
+          id_partido: p.idPartido ?? p.IdPartido,
+          local_nombre: p.local_nombre || p.nombreEquipoLocal || 'Local',
+          rival_nombre: p.rival_nombre || p.nombreEquipoVisitante || 'Rival',
+          local_logo: p.local_logo || 'https://via.placeholder.com/50',
+          rival_logo: p.rival_logo || 'https://via.placeholder.com/50',
+          status: formatMatchStatus(p.fecha, scoreLocal, scoreRival),
+          fecha: parseMatchDate(p.fecha),
+          score_local: scoreLocal,
+          score_rival: scoreRival,
+        };
+      });
 
-      console.log('Mapped matches:', mappedMatches);
-      setMatches(mappedMatches);
+      const uniqueMatches = Array.from(
+        new Map(mappedMatches.map((match) => [String(match.id_partido), match])).values()
+      );
+
+      console.log('Mapped matches:', uniqueMatches);
+      setMatches(uniqueMatches);
     } catch (err) {
       console.warn('Failed to load matches from API', err);
       setMatches([]);

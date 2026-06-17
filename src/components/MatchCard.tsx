@@ -102,7 +102,7 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
       >
         {/* Equipo Local */}
         <View style={styles.teamSide}>
-          <Image source={{ uri: match.local_logo || 'https://via.placeholder.com/45' }} style={styles.logo} />
+          <Image source={{ uri: match.local_logo || 'https://via.placeholder.com/45' }} style={styles.logo} onError={(e) => console.log("Error cargando imagen:", e.nativeEvent.error)}/>
           <Text numberOfLines={1} style={[styles.teamName, { color: theme.text }]}>
               {match.local_nombre}
           </Text>
@@ -114,7 +114,7 @@ export default function MatchCard({ match, onPress, onDelete }: MatchData) {
 
         {/* Equipo Rival */}
         <View style={styles.teamSide}>
-          <Image source={{ uri: match.rival_logo || 'https://via.placeholder.com/45' }} style={styles.logo} />
+          <Image source={{ uri: match.rival_logo || 'https://via.placeholder.com/45' }} style={styles.logo} onError={(e) => console.log("Error cargando imagen:", e.nativeEvent.error)}/>
           <Text numberOfLines={1} style={[styles.teamName, { color: theme.text }]}>
               {match.rival_nombre}
           </Text>

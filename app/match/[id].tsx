@@ -8,7 +8,10 @@ import { useTheme } from '../../src/context/ThemeContext';
 import db from '../../src/services/database';
 import mockMatches from '../consts/matches';
 
+<<<<<<< HEAD
 // Mapea el string que devuelve la API al TipoEvento de la DB
+=======
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
 function mapTipoEvento(raw: string): TipoEvento {
   const s = raw.toLowerCase().trim();
   if (s === 'lanzamiento_recibido' || s === 'gol_recibido' || s === 'lanzamiento recibido') return 'lanzamiento_recibido';
@@ -40,7 +43,12 @@ export default function MatchDetailScreen() {
 
   const fallbackMatch = mockMatches.find(m => m.id_partido === Number(id));
 
+<<<<<<< HEAD
   // ── Handlers UI ───────────────────────────────────────────────────────────
+=======
+ 
+
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   const handleUploadVideo = () => router.push(`/upload-video/${id}`);
 
   const handleAddEvent = () => {
@@ -53,6 +61,7 @@ export default function MatchDetailScreen() {
     setIsAddModalVisible(true);
   };
 
+<<<<<<< HEAD
   // ── Guardar evento (nuevo o editado) ──────────────────────────────────────
   const handleSaveNewEvent = async (newEvent: TimelineEvent) => {
     if (!id) {
@@ -62,6 +71,16 @@ export default function MatchDetailScreen() {
 
     // El payload usa los nombres de campo que espera la API (.NET / ASP.NET Core)
 // El payload debe coincidir EXACTAMENTE con tu clase AddEventoPartidoRequest de C#
+=======
+  //  Guardar evento (nuevo o editado) 
+  const handleSaveNewEvent = async (newEvent: TimelineEvent): Promise<boolean> => {
+    if (!id) {
+      Alert.alert('Error', 'No se encontró el partido para guardar el evento.');
+      return false;
+    }
+
+
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
     const payload = {
       minute:               newEvent.minute,
       second:               newEvent.second ?? 0,
@@ -74,6 +93,7 @@ export default function MatchDetailScreen() {
       idSituacion:          newEvent.idSituacion  ?? null,
       idZona:               newEvent.idZona       ?? null,
       idEquipo:             newEvent.idEquipo     ?? null,
+<<<<<<< HEAD
       marcadorPropio:       newEvent.marcadorPropio ?? null, 
       marcadorRival:        newEvent.marcadorRival  ?? null,
       descripcion:          newEvent.descripcion   ?? null,
@@ -133,19 +153,92 @@ export default function MatchDetailScreen() {
       return;
     }
     try {
+=======
+      descripcion:          newEvent.descripcion   ?? null,
+    };
+
+    try {
+      const isEditing = !!eventToEdit;
+            const eventId = isEditing ? eventToEdit.id : newEvent.id;
+
+      const saved = isEditing
+        ? await db.updateEvent(id as string, eventId, payload)
+        : await db.addEvent(id as string, payload);
+
+      if (!saved) {
+        Alert.alert('Error', isEditing
+          ? 'No se pudo editar el evento en la API.'
+          : 'No se pudo guardar el evento en la API.');
+        return false;
+      }
+
+      // Reconstruir el evento con todos los campos (API puede devolver más datos)
+      const eventFromApi: TimelineEvent = {
+        id:                   saved.id,
+        minute:               saved.minute,
+        second:               saved.second,
+        type:                 mapTipoEvento(saved.type ?? ''),
+        tipoLanzamiento:      (saved.tipoLanzamiento as any) ?? undefined,
+        resultadoLanzamiento: (saved.resultadoLanzamiento as any) ?? undefined,
+        playerId:             saved.playerId,
+        playerName:           saved.playerName,
+        playerNumber:         saved.playerNumber ?? 0,
+        idSituacion:          saved.idSituacion,
+        idZona:               saved.idZona,
+        idEquipo:             saved.idEquipo,
+        marcadorPropio:       saved.marcadorPropio,
+        marcadorRival:        saved.marcadorRival,
+        descripcion:          saved.descripcion,
+      };
+
+      setEvents((prev) =>
+        isEditing
+          ? prev.map((evt) => (evt.id === newEvent.id ? eventFromApi : evt))
+          : [eventFromApi, ...prev]
+      );
+      setEventToEdit(null);
+
+      // Refrescar el partido para actualizar el marcador
+      const updatedMatch = await db.getMatch(id as string);
+      setMatch(updatedMatch || fallbackMatch || null);
+      return true;
+    } catch (error) {
+      console.warn('Error saving event', error);
+      Alert.alert('Error', 'Ocurrió un error al guardar el evento.');
+      return false;
+    }
+  };
+
+  //  Borrar evento ─
+  const handleDeleteEvent = async (event: TimelineEvent) => {
+    if (!id) {
+      Alert.alert('Error', 'No se encontró el partido.');
+      return;
+    }
+    try {
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
       const deleted = await db.deleteEvent(id as string, event.id);
       if (!deleted) {
         Alert.alert('Error', 'No se pudo eliminar el evento.');
         return;
       }
       setEvents((prev) => prev.filter((evt) => evt.id !== event.id));
+<<<<<<< HEAD
+=======
+      const updatedMatch = await db.getMatch(id as string);
+      setMatch(updatedMatch || fallbackMatch || null);
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
     } catch (error) {
       console.warn('Error deleting event', error);
       Alert.alert('Error', 'Ocurrió un error al eliminar el evento.');
     }
   };
 
+<<<<<<< HEAD
   // ── Cargar partido ─────────────────────────────────────────────────────────
+=======
+  //  Cargar partido 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   useEffect(() => {
     let mounted = true;
     async function loadMatch() {
@@ -190,7 +283,11 @@ export default function MatchDetailScreen() {
     return () => { mounted = false; };
   }, [id]);
 
+<<<<<<< HEAD
   // ── Render ─────────────────────────────────────────────────────────────────
+=======
+  //  Render 
+>>>>>>> 5759f6c1dac67f7b2aa7470437d2227c0b44aef6
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
 
